@@ -6,6 +6,9 @@ Start:  python gateway.py            (bindet nur 127.0.0.1:8010)
 Endpunkte:
   GET  /          Mentor-Portal (Willkommensseite + Login, AGB-Zustimmung)
   GET  /agb       Nutzungsbedingungen & Datenschutzhinweise
+  GET  /feedback  Transparenzseite: wie Mentor-Feedback einfließt (DE/EN)
+  GET  /mentor/code   Formular für Mentor-Codevorschläge (Session-Cookie)
+  POST /mentor/code   Codevorschlag einreichen (landet als pending in der Freigabe-Queue)
   GET  /mentor    Mentor-Chat (Session-Cookie erforderlich)
   GET  /chat      Mini-Chatseite mit Gateway-Token (Dashboard/Operator)
   GET  /health    {"status": "ok"}
@@ -46,10 +49,13 @@ from mentor_portal import (  # noqa: E402
     note_login_failure,
     normalize_lang,
     record_acceptance,
+    render_code_proposal_form,
+    render_feedback,
     render_mentor_chat,
     render_terms,
     render_welcome,
     resolve_lang,
+    submit_code_proposal as mentor_submit_code_proposal,
     verify_session,
 )
 
@@ -263,16 +269,12 @@ def _extract_text(data) -> str:
 
 
 def _consult_sommelier(question: str) -> str:
-    """One short A2A turn: asks the Master Sommelier's knowledge base (no LLM cost)."""
+    """One A2A turn: asks the Master Sommelier's project knowledge brain."""
     try:
-        from core import backends
+        from core.sommelier_bridge import ask_sommelier
 
-        ok, data = backends.sommelier_request(
-            "swarm_execute_path",
-            {"command": f"/ask Sommelier {question}", "priority": "medium"},
-            timeout=25,
-        )
-        return _extract_text(data).strip()[:1500] if ok else ""
+        ok, text, _source = ask_sommelier(question, timeout=20)
+        return text.strip()[:1500] if ok else ""
     except Exception:
         return ""
 
@@ -440,6 +442,22 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(503, {"detail": _I18N_TERMS_MISSING[lang]})
                 return
             self._send(200, render_terms(terms, lang).encode("utf-8"), "text/html; charset=utf-8", extra)
+        elif path == "/feedback":
+            display_name = mentor_display_name(user) if user else ""
+            self._send(200, render_feedback(user, lang, display_name).encode("utf-8"),
+                       "text/html; charset=utf-8", extra)
+        elif path == "/mentor/code":
+            if not user:
+                self._redirect(f"/?error=login_required&lang={lang}")
+                return
+            display_name = mentor_display_name(user)
+            sent = (query.get("sent") or [""])[0] == "1"
+            self._send(
+                200,
+                render_code_proposal_form(user, lang, display_name, sent=sent).encode("utf-8"),
+                "text/html; charset=utf-8",
+                extra,
+            )
         elif path == "/mentor":
             if not user:
                 self._redirect(f"/?error=login_required&lang={lang}")
@@ -454,6 +472,61 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"status": "ok", "service": "ultron-gateway", "rpm_limit": RPM})
         else:
             self._json(404, {"detail": "not found"})
+
+    def _handle_code_proposal(self, parsed):
+        user = _session_user(self.headers)
+        if not user:
+            self._redirect("/?error=login_required")
+            return
+        ip = self.client_address[0]
+        allowed, retry_after = _check_rate(ip)
+        if not allowed:
+            self._json(
+                429,
+                {"detail": f"Rate limit exceeded ({RPM}/min). Retry in {retry_after}s."},
+                {"Retry-After": str(retry_after)},
+            )
+            return
+        explicit_lang = (parse_qs(parsed.query).get("lang") or [""])[0]
+        lang = self._request_lang(explicit_lang)
+        try:
+            length = int(self.headers.get("Content-Length", "0") or "0")
+        except ValueError:
+            length = 0
+        if length <= 0 or length > 30000:
+            display_name = mentor_display_name(user)
+            body = render_code_proposal_form(
+                user, lang, display_name, errors=["code"]
+            )
+            self._send(400, body.encode("utf-8"), "text/html; charset=utf-8", {"Cache-Control": "no-store"})
+            return
+        try:
+            form = parse_qs(self.rfile.read(length).decode("utf-8"), keep_blank_values=True)
+        except Exception:
+            body = render_code_proposal_form(user, lang, mentor_display_name(user), errors=["code"])
+            self._send(400, body.encode("utf-8"), "text/html; charset=utf-8", {"Cache-Control": "no-store"})
+            return
+        values = {
+            "title": (form.get("title") or [""])[0],
+            "language": (form.get("language") or [""])[0],
+            "file_path": (form.get("file_path") or [""])[0],
+            "description": (form.get("description") or [""])[0],
+            "code": (form.get("code") or [""])[0],
+            "test_idea": (form.get("test_idea") or [""])[0],
+        }
+        lang = normalize_lang((form.get("lang") or [lang])[0])
+        _proposal_id, errors = mentor_submit_code_proposal(user, values)
+        if errors:
+            body = render_code_proposal_form(
+                user,
+                lang,
+                mentor_display_name(user),
+                values=values,
+                errors=errors,
+            )
+            self._send(400, body.encode("utf-8"), "text/html; charset=utf-8", {"Cache-Control": "no-store"})
+            return
+        self._redirect(f"/mentor/code?sent=1&lang={lang}")
 
     def _handle_login(self):
         ip = self.client_address[0]
@@ -497,6 +570,9 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/mentor/login":
             self._handle_login()
+            return
+        if parsed.path == "/mentor/code":
+            self._handle_code_proposal(parsed)
             return
         if parsed.path == "/mentor/logout":
             lang = self._request_lang("")

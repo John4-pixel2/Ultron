@@ -153,8 +153,23 @@ def apply_ultron_voice_warp(
     return result.astype(np.float32)
 
 
-def _play_audio_bytes(audio_bytes: bytes, on_level: Optional[Callable[[float], None]] = None) -> None:
+def _play_audio_bytes(
+    audio_bytes: bytes,
+    on_level: Optional[Callable[[float], None]] = None,
+    should_stop: Optional[Callable[[], bool]] = None,
+    on_reference: Optional[Callable[[np.ndarray, int, float], None]] = None,
+) -> None:
     """Decode MP3/WAV/OGG bytes and play via sounddevice (uses miniaudio)."""
+    def _stopped() -> bool:
+        if should_stop is None:
+            return False
+        try:
+            return bool(should_stop())
+        except Exception:
+            return False
+
+    if _stopped():
+        return
     import miniaudio
     decoded = miniaudio.decode(
         audio_bytes,
@@ -190,12 +205,19 @@ def _play_audio_bytes(audio_bytes: bytes, on_level: Optional[Callable[[float], N
     except Exception:
         pass
 
+    if _stopped():
+        return
+
     if on_level is None:
         try:
             sd.play(samples, decoded.sample_rate, device=device)
             sd.wait()
+            if _stopped():
+                sd.stop()
             return
         except Exception:
+            if _stopped():
+                return
             sd.play(samples, decoded.sample_rate)
             sd.wait()
             return
@@ -206,6 +228,10 @@ def _play_audio_bytes(audio_bytes: bytes, on_level: Optional[Callable[[float], N
 
     def callback(outdata, frames, time_info, status):
         nonlocal idx
+        if _stopped():
+            outdata.fill(0)
+            done_event.set()
+            return
         rem = total - idx
         if rem <= 0:
             outdata.fill(0)
@@ -222,6 +248,11 @@ def _play_audio_bytes(audio_bytes: bytes, on_level: Optional[Callable[[float], N
         idx += take
         rms = float(np.sqrt(np.mean(chunk ** 2))) if take > 0 else 0.0
         lvl = min(1.0, max(0.0, rms * 4.0))
+        if on_reference is not None:
+            try:
+                on_reference(chunk, decoded.sample_rate, lvl)
+            except Exception:
+                pass
         try:
             on_level(lvl)
         except Exception:
@@ -236,12 +267,18 @@ def _play_audio_bytes(audio_bytes: bytes, on_level: Optional[Callable[[float], N
             callback=callback,
             device=device,
         ):
-            done_event.wait()
+            while not done_event.wait(0.05):
+                if _stopped():
+                    break
     except Exception:
+        if _stopped():
+            return
         try:
             sd.play(samples, decoded.sample_rate, device=device)
             sd.wait()
         except Exception:
+            if _stopped():
+                return
             sd.play(samples, decoded.sample_rate)
             sd.wait()
     finally:
@@ -513,7 +550,23 @@ class EdgeTTSEngine:
                 raise e
         return b""
 
-    def speak(self, text: str, on_level: Optional[Callable[[float], None]] = None) -> None:
+    def speak(
+        self,
+        text: str,
+        on_level: Optional[Callable[[float], None]] = None,
+        should_stop: Optional[Callable[[], bool]] = None,
+        on_reference: Optional[Callable[[np.ndarray, int, float], None]] = None,
+    ) -> None:
+        def _stopped() -> bool:
+            if should_stop is None:
+                return False
+            try:
+                return bool(should_stop())
+            except Exception:
+                return False
+
+        if _stopped():
+            return
         clean = _clean_tts_text(text)
         if not clean:
             return
@@ -527,6 +580,8 @@ class EdgeTTSEngine:
         async def _synthesize_all() -> list[bytes]:
             sem = asyncio.Semaphore(3)
             async def _safe_synth(c: str) -> bytes:
+                if _stopped():
+                    return b""
                 async with sem:
                     try:
                         chunk_voice = resolve_voice_for_text(c, active_voice)
@@ -548,15 +603,25 @@ class EdgeTTSEngine:
         finally:
             loop.close()
 
+        if _stopped():
+            return
+
         # Combine all successful chunks into one stream for gapless playback
         combined = b"".join(b for b in audio_chunks if b)
         if combined:
             try:
-                _play_audio_bytes(combined, on_level=on_level)
+                _play_audio_bytes(
+                    combined,
+                    on_level=on_level,
+                    should_stop=should_stop,
+                    on_reference=on_reference,
+                )
                 return
             except Exception as pe:
                 print(f"[TTS] Playback error: {pe}")
 
+        if _stopped():
+            return
         # True offline emergency fallback only
         print("[TTS] EdgeTTS unavailable — using local speech engine.")
         try:
@@ -836,6 +901,7 @@ class TTSPlayer:
         self._engine  = engine
         self._playing = False
         self._lock    = threading.Lock()
+        self._cancel  = threading.Event()
 
     @property
     def is_playing(self) -> bool:
@@ -847,20 +913,29 @@ class TTSPlayer:
         on_start: Optional[Callable] = None,
         on_done:  Optional[Callable] = None,
         on_level: Optional[Callable] = None,
+        on_reference: Optional[Callable[[np.ndarray, int, float], None]] = None,
     ) -> None:
         """Synthesise and play text. BLOCKING – call from a dedicated thread."""
+        if self._cancel.is_set():
+            return
         try:
             with self._lock:
                 self._playing = True
             if on_start:
                 on_start()
-            if on_level is not None:
-                try:
-                    self._engine.speak(text, on_level=on_level)
-                except TypeError:
+            kwargs = {"on_level": on_level, "should_stop": self._cancel.is_set}
+            if on_reference is not None:
+                kwargs["on_reference"] = on_reference
+            try:
+                self._engine.speak(text, **kwargs)
+            except TypeError:
+                if on_level is not None:
+                    try:
+                        self._engine.speak(text, on_level=on_level)
+                    except TypeError:
+                        self._engine.speak(text)
+                else:
                     self._engine.speak(text)
-            else:
-                self._engine.speak(text)
         except Exception as e:
             print(f"[TTS] Error: {e}")
         finally:
@@ -870,7 +945,11 @@ class TTSPlayer:
                 on_done()
 
     def stop(self) -> None:
-        sd.stop()
+        self._cancel.set()
+        try:
+            sd.stop()
+        except Exception:
+            pass
         with self._lock:
             self._playing = False
 

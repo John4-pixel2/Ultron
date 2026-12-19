@@ -36,10 +36,12 @@ _OS = platform.system()
 
 
 class TelegramBot:
-    def __init__(self, token: str, chat_id: str = "", executor: Optional[Callable[[str], str]] = None):
+    def __init__(self, token: str, chat_id: str = "", executor: Optional[Callable[[str], str]] = None,
+                 tool_runner: Optional[Callable[[str, dict], str]] = None):
         self.token = (token or "").strip()
         self.chat_id = str(chat_id or "").strip()
         self.executor = executor
+        self.tool_runner = tool_runner
         self._running = False
         self._thread: Optional[threading.Thread] = None
         self._last_update_id = 0
@@ -240,11 +242,12 @@ class TelegramBot:
             return
 
         elif cmd_lower == "/lock":
+            if not self.tool_runner:
+                self.send_message("Locking requires the central tool runtime; not executed.")
+                return
             try:
-                import ctypes
-                if _OS == "Windows":
-                    ctypes.windll.user32.LockWorkStation()
-                self.send_message("🔒 Workstation locked successfully, Boss.")
+                res = self.tool_runner("computer_settings", {"action": "lock_screen"})
+                self.send_message(f"🔒 {res}")
             except Exception as e:
                 self.send_message(f"Lock failed: {e}")
             return
@@ -271,10 +274,14 @@ class TelegramBot:
             return
 
         elif cmd_lower == "/purge":
-            self.send_message("🧹 Executing deep purge protocol...")
+            if not self.tool_runner:
+                self.send_message("Purge requires the central policy/confirm gate; not executed.")
+                return
+            self.send_message("🧹 Purge requires confirmation on the HUD...")
             try:
-                from actions.purge_protocol import execute_purge
-                res = execute_purge(include_recycle_bin=True, include_dev=True)
+                res = self.tool_runner("purge_protocol", {
+                    "action": "purge", "recycle_bin": True, "dev_caches": True,
+                })
                 self.send_message(f"```\n{res}\n```")
             except Exception as e:
                 self.send_message(f"Purge failed: {e}")
@@ -282,9 +289,14 @@ class TelegramBot:
 
         elif cmd_lower.startswith("/protocol"):
             proto_name = cmd_lower.replace("/protocol", "").strip() or "lockdown"
+            if not self.tool_runner:
+                self.send_message("Protocols require the central policy/confirm gate; not executed.")
+                return
+            self.send_message("⚡ Protocol requires confirmation on the HUD...")
             try:
-                from actions.macro_protocol import run_protocol
-                res = run_protocol(proto_name)
+                res = self.tool_runner("macro_protocol", {
+                    "action": "run", "protocol_name": proto_name,
+                })
                 self.send_message(f"⚡ {res}")
             except Exception as e:
                 self.send_message(f"Protocol execution error: {e}")
@@ -323,7 +335,8 @@ def get_telegram_bot() -> Optional[TelegramBot]:
     return _GLOBAL_BOT
 
 
-def init_telegram_bot(executor: Optional[Callable[[str], str]] = None) -> Optional[TelegramBot]:
+def init_telegram_bot(executor: Optional[Callable[[str], str]] = None,
+                      tool_runner: Optional[Callable[[str, dict], str]] = None) -> Optional[TelegramBot]:
     """Initialize and optionally start the Telegram Bot based on stored config."""
     global _GLOBAL_BOT
     cfg = get_telegram_config()
@@ -333,11 +346,14 @@ def init_telegram_bot(executor: Optional[Callable[[str], str]] = None) -> Option
 
     with _BOT_LOCK:
         if _GLOBAL_BOT is None:
-            _GLOBAL_BOT = TelegramBot(token=token, chat_id=chat_id, executor=executor)
+            _GLOBAL_BOT = TelegramBot(token=token, chat_id=chat_id, executor=executor,
+                                      tool_runner=tool_runner)
         else:
             _GLOBAL_BOT.update_credentials(token=token, chat_id=chat_id)
             if executor:
                 _GLOBAL_BOT.executor = executor
+            if tool_runner:
+                _GLOBAL_BOT.tool_runner = tool_runner
 
         if token and enabled and not _GLOBAL_BOT.is_running:
             _GLOBAL_BOT.start()

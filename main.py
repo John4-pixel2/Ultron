@@ -80,6 +80,8 @@ from core                      import undo as undo_stack
 from core                      import confirm as confirm_gate
 from core                      import audio_devices
 from core.action_loader        import discover_actions
+from core.tool_audit           import ToolAuditLog
+from core.tool_policy          import ToolPolicyGate
 from core.echo                 import EchoGuard
 from core.viseme               import VisemeStream
 from core.wake_word            import (
@@ -262,8 +264,10 @@ def _describe_limits(has_vision: bool, has_mic: bool) -> str:
         "you cannot take, and never report a result you did not get.",
         "- You act on this machine only. You cannot reach the user's other "
         "devices, accounts or hardware except through the tools listed above.",
-        "- You remember what is in the memory block and what has been said this "
-        "session. Anything else you were told before is gone unless it was saved.",
+        "- The project briefing and context above are standing knowledge for "
+        "this session; use them. For deeper project knowledge call "
+        "sommelier_ask first, for personal facts call recall_memory. Never "
+        "claim you have no project context before calling sommelier_ask.",
     ]
     if has_vision:
         out.append(
@@ -279,23 +283,45 @@ def _describe_limits(has_vision: bool, has_mic: bool) -> str:
     return "\n".join(out)
 
 
-def _load_project_briefing() -> str:
-    parts: list[str] = []
+_BRIEFING_CACHE = {"key": None, "text": ""}
+
+
+def _drain_queue(q) -> None:
+    """Discard stale queued audio so a finished turn cannot replay old chunks."""
     try:
-        map_text = BRIEFING_PATH.read_text(encoding="utf-8").strip()
-        if map_text:
-            parts.append(map_text)
+        while True:
+            q.get_nowait()
+    except asyncio.QueueEmpty:
+        pass
+    except Exception:
+        pass
+
+
+def _load_project_briefing() -> str:
+    paths = [BRIEFING_PATH]
+    try:
+        paths += [p for p in sorted((BASE_DIR / "core" / "context").glob("*.md")) if p.is_file()]
     except OSError:
         pass
-    context_dir = BASE_DIR / "core" / "context"
     try:
-        for path in sorted(context_dir.glob("*.md")):
+        key = tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in paths)
+    except OSError:
+        key = None
+    if key is not None and _BRIEFING_CACHE["key"] == key:
+        return _BRIEFING_CACHE["text"]
+    parts: list[str] = []
+    for path in paths:
+        try:
             text = path.read_text(encoding="utf-8").strip()
             if text:
                 parts.append(text)
-    except OSError:
-        pass
-    return "\n\n".join(parts)
+        except OSError:
+            continue
+    result = "\n\n".join(parts)
+    if key is not None:
+        _BRIEFING_CACHE["key"] = key
+        _BRIEFING_CACHE["text"] = result
+    return result
 
 
 # Always sent to the LLM: the operator role plus basic controls. Everything else
@@ -303,6 +329,7 @@ def _load_project_briefing() -> str:
 _CORE_TOOL_NAMES = {
     "sommelier_swarm", "sommelier_ask", "sommelier_backend_status",
     "web_search", "open_app", "file_controller",
+    "browser_control", "code_helper", "git_sentinel",
     "reminder", "quick_timer",
     "save_memory", "recall_memory", "undo", "system_status",
 }
@@ -311,14 +338,35 @@ _CORE_TOOL_NAMES = {
 _DE_EN_HINTS = {
     "erinner": "remind", "erinnerung": "reminder", "wecker": "timer",
     "wetter": "weather", "suche": "search", "such": "search",
-    "öffne": "open", "oeffne": "open", "starte": "launch", "schliesse": "close",
-    "schließe": "close", "lautstärke": "volume", "bildschirm": "screen",
-    "fenster": "window", "datei": "file", "ordner": "folder", "prozess": "process",
-    "netzwerk": "network", "zwischenablage": "clipboard", "nachricht": "message",
-    "sende": "send", "musik": "media", "abspielen": "play", "schwarm": "swarm",
+    "öffne": "open", "oeffne": "open", "starte": "launch start run",
+    "schliesse": "close", "schließe": "close", "lautstärke": "volume",
+    "bildschirm": "screen", "fenster": "window", "datei": "file",
+    "ordner": "folder", "prozess": "process", "netzwerk": "network",
+    "zwischenablage": "clipboard", "nachricht": "message", "sende": "send",
+    "musik": "media", "abspielen": "play", "schwarm": "swarm",
     "speicher": "memory", "aufräumen": "purge", "bereinige": "purge",
     "recherche": "search", "browser": "browser", "chrome": "browser",
     "überwache": "monitor", "monitor": "monitor", "git": "git", "code": "code",
+    "frag": "ask sommelier", "frage": "ask sommelier", "master": "sommelier",
+    "sommelier": "sommelier",
+    "prüf": "check verify test", "pruef": "check verify test",
+    "überprüf": "check verify test", "ueberpruef": "check verify test",
+    "test": "test run code", "fehler": "error debug fix",
+    "bug": "error debug fix", "debug": "error debug fix",
+    "seite": "browser website page", "seiten": "browser website page",
+    "website": "browser website page", "url": "browser website page",
+    "link": "browser website page", "klick": "click button",
+    "button": "click button", "buttons": "click button",
+    "formular": "fill form", "ausfüll": "fill form", "ausfuell": "fill form",
+    "screenshot": "screenshot browser",
+    "deploy": "deploy git push command", "veröffentlich": "deploy push command",
+    "veroeffentlich": "deploy push command", "release": "deploy release push",
+    "commit": "commit", "push": "push",
+    "befehl": "command shell", "terminal": "command shell",
+    "konsole": "command shell", "shell": "command shell", "kommando": "command",
+    "server": "server run command", "log": "logs command",
+    "repar": "fix error", "fix": "fix error",
+    "installier": "install deps", "abhängig": "deps", "abhaengig": "deps",
 }
 
 
@@ -346,6 +394,23 @@ def _compact_decl(d: dict) -> dict:
     return out
 
 
+# Intent stems → tool names that must be present even when scoring ties.
+_INTENT_TOOL_HINTS = (
+    (
+        ("prüf", "pruef", "check", "test", "fehler", "error", "debug", "repar", "fix"),
+        ("code_helper", "system_command"),
+    ),
+    (
+        ("seite", "page", "browser", "website", "url", "link", "klick", "click", "button", "formular"),
+        ("browser_control", "computer_control"),
+    ),
+    (
+        ("deploy", "release", "commit", "push", "git", "veröffentlich", "veroeffentlich"),
+        ("git_sentinel", "system_command"),
+    ),
+)
+
+
 def _select_tool_declarations(user_text: str, declarations: list) -> list:
     """Per-request tool subset: core tools + tools whose name/description match
     the utterance. The full catalogue is ~56 KB (~14k tokens) per call, which
@@ -356,7 +421,13 @@ def _select_tool_declarations(user_text: str, declarations: list) -> list:
     words |= {part for w in list(words) for part in w.split("_") if len(part) >= 3}
     for stem, hint in _DE_EN_HINTS.items():
         if stem in low:
-            words.add(hint)
+            words.update(hint.split())
+    priority_tools = {
+        tool
+        for stems, tools in _INTENT_TOOL_HINTS
+        if any(stem in low for stem in stems)
+        for tool in tools
+    }
 
     def name_of(d):
         return str((d.get("name") if isinstance(d, dict) else getattr(d, "name", "")) or "")
@@ -376,7 +447,10 @@ def _select_tool_declarations(user_text: str, declarations: list) -> list:
     scored.sort(key=lambda x: -x[0])
 
     chosen = [d for d in declarations if name_of(d) in _CORE_TOOL_NAMES]
-    for _s, _n, d in scored[:6]:
+    for d in declarations:
+        if name_of(d) in priority_tools and d not in chosen:
+            chosen.append(d)
+    for _s, _n, d in scored[:8]:
         if d not in chosen:
             chosen.append(d)
     return [_compact_decl(d) for d in chosen]
@@ -404,9 +478,19 @@ def _get_api_key() -> str:
         return ""
 
 
+_PROMPT_CACHE = {"key": None, "text": None}
+
+
 def _load_system_prompt() -> str:
     try:
-        return PROMPT_PATH.read_text(encoding="utf-8")
+        st = PROMPT_PATH.stat()
+        key = (st.st_mtime_ns, st.st_size)
+        if _PROMPT_CACHE["key"] == key and _PROMPT_CACHE["text"] is not None:
+            return _PROMPT_CACHE["text"]
+        text = PROMPT_PATH.read_text(encoding="utf-8")
+        _PROMPT_CACHE["key"] = key
+        _PROMPT_CACHE["text"] = text
+        return text
     except Exception:
         return (
             "You are Ultron, an advanced autonomous AI assistant. "
@@ -661,6 +745,11 @@ class JarvisLive:
         self._vision_last_time     = 0.0     # monotonic time of last screen_process call (cooldown guard)
         self._vision_busy          = False   # True while a vision capture/inject cycle is in flight
         self._interrupted          = False   # True while draining audio after user interrupt
+        self._interrupt_epoch      = 0       # bumps on every interrupt so stale replies abort
+        self._unified_task         = None    # currently running unified command task
+        self._active_tts_player    = None    # TTSPlayer currently playing, for stop()
+        self._active_tts_lock      = threading.Lock()
+        self._barge_run            = 0       # consecutive blocks classified as user speech
         # Transcript-driven mouth shapes for the avatar. Fed from the receive
         # loop as words arrive, drained by the playback loop against the audio.
         self._visemes              = VisemeStream()
@@ -726,10 +815,13 @@ class JarvisLive:
         # File-backed tools: every actions/*.py with a TOOL dict, discovered the
         # same way plugins are. Reserved names = the inline tools above, so an
         # action can never shadow one.
+        self._tool_audit = ToolAuditLog()
+        self._policy_gate = ToolPolicyGate(audit=self._tool_audit)
         self._action_registry = discover_actions(
             actions_dir=_base_dir / "actions",
             reserved_names=_inline_names,
             logger=lambda msg: print(f"[Actions] {msg}"),
+            audit=self._tool_audit,
         )
 
         # Plugins must not collide with either an inline tool or a discovered action.
@@ -786,7 +878,10 @@ class JarvisLive:
 
         # ── Telegram Remote Bot ──────────────────────────────────────────────
         from core.telegram_bot import init_telegram_bot
-        self._telegram_bot = init_telegram_bot(executor=self._execute_telegram_command)
+        self._telegram_bot = init_telegram_bot(
+            executor=self._execute_telegram_command,
+            tool_runner=lambda name, args: self._execute_tool_sync(name, args, source="telegram"),
+        )
         self.ui.on_telegram_update = self._on_telegram_config_update
 
         # ── Proactive Screen Mind-Reader Hotkey (Ctrl+Alt+S) ─────────────────
@@ -937,7 +1032,7 @@ class JarvisLive:
                     self.ui.write_log(f"SYS: Telegram calling tool '{fn_name}'...")
                     self.ui.set_active_task(fn_name, details=str(fn_args))
                     try:
-                        tool_res = self._execute_tool_sync(fn_name, fn_args)
+                        tool_res = self._execute_tool_sync(fn_name, fn_args, source="telegram")
                         self.ui.set_active_task(fn_name, label="TELEGRAM // SYNTHESIZING REPORT", details=str(fn_args))
                         followup = llm_client.call_unified(
                             prompt_or_messages=(
@@ -965,7 +1060,10 @@ class JarvisLive:
 
     def _on_telegram_config_update(self, token: str, chat_id: str, enabled: bool):
         from core.telegram_bot import get_telegram_bot, init_telegram_bot
-        bot = get_telegram_bot() or init_telegram_bot(executor=self._execute_telegram_command)
+        bot = get_telegram_bot() or init_telegram_bot(
+            executor=self._execute_telegram_command,
+            tool_runner=lambda name, args: self._execute_tool_sync(name, args, source="telegram"),
+        )
         if bot:
             bot.update_credentials(token, chat_id)
             if enabled and not bot.is_running:
@@ -1173,7 +1271,7 @@ class JarvisLive:
             )
         else:
             asyncio.run_coroutine_threadsafe(
-                self._handle_unified_text_command(text),
+                self._await_unified_command(text),
                 self._loop
             )
 
@@ -1288,11 +1386,12 @@ class JarvisLive:
                 f"Right away {name}, hold on a moment.",
             ])
 
-    async def _handle_unified_text_command(self, text: str):
+    async def _handle_unified_text_command(self, text: str, source: str = "hud"):
         from core import llm_client
         from memory.config_manager import get_ai_provider, get_ai_model, get_user_name
         provider = get_ai_provider() or "ollama"
         model = get_ai_model() or "gemma4:31b-cloud"
+        epoch = self._interrupt_epoch
 
         self.ui.set_state("THINKING")
         self.ui.set_active_task("neural_cognition", label="NEURAL COGNITION // ANALYZING DIRECTIVE")
@@ -1322,8 +1421,12 @@ class JarvisLive:
                     tools=tools_decl,
                     provider=provider,
                     model=model,
+                    timeout=35,
                 )
             )
+
+            if self._interrupt_epoch != epoch:
+                return
 
             reply = res.get("content", "")
             tool_calls = res.get("tool_calls", [])
@@ -1358,13 +1461,13 @@ class JarvisLive:
                     self.ui.set_active_task(first_fn, details=str(first_args))
                     self.set_speaking(True, keep_task=True)
                     try:
-                        from core.tts import create_tts_player
-                        player = create_tts_player({"tts_engine": "edgetts"})
-                        await loop.run_in_executor(None, lambda: player.speak(ack, on_level=self.ui.set_audio_level))
+                        await self._play_tts(ack, on_level=self.ui.set_audio_level)
                     except Exception as _ae:
                         print(f"[Ultron] Pre-action TTS error: {_ae}")
                     finally:
                         self.set_speaking(False)
+                    if self._interrupt_epoch != epoch:
+                        return
 
                 # ── Phase 2: Execute Tools & Synthesize Handover Result ──
                 user_tag = (get_user_name() or "Abuzar").strip()
@@ -1389,8 +1492,10 @@ class JarvisLive:
                     self.ui.set_active_task(fn_name, details=str(fn_args))
                     tool_res = await loop.run_in_executor(
                         None,
-                        lambda: self._execute_tool_sync(fn_name, fn_args)
+                        lambda: self._execute_tool_sync(fn_name, fn_args, source=source)
                     )
+                    if self._interrupt_epoch != epoch:
+                        return
                     print(f"[Ultron] Tool '{fn_name}' output: {str(tool_res)[:100]}")
                     # Keep HUD animation active! Update label during follow-up synthesis
                     self.ui.set_active_task(fn_name, label="NEURAL SYNTHESIS // COMPILING DIRECTIVE REPORT", details=str(fn_args))
@@ -1407,10 +1512,15 @@ class JarvisLive:
                             system=sys_prompt,
                             provider=provider,
                             model=model,
+                            timeout=30,
                         )
                     )
+                    if self._interrupt_epoch != epoch:
+                        return
                     reply = followup.get("content", reply or str(tool_res))
 
+            if self._interrupt_epoch != epoch:
+                return
             if reply:
                 self.ui.write_log(f"{self._asst_name}: {reply}")
                 print(f"[Ultron] Ultron response: '{reply}'")
@@ -1429,9 +1539,7 @@ class JarvisLive:
                 self.ui.clear_active_task(success=True)
                 self.set_speaking(True)
                 try:
-                    from core.tts import create_tts_player
-                    player = create_tts_player({"tts_engine": "edgetts"})
-                    await loop.run_in_executor(None, lambda: player.speak(reply, on_level=self.ui.set_audio_level))
+                    await self._play_tts(reply, on_level=self.ui.set_audio_level)
                 except Exception as _te:
                     print(f"[Ultron] TTS error: {_te}")
                 finally:
@@ -1493,7 +1601,7 @@ class JarvisLive:
         ambient_rms = 4.0
 
         # 1024 samples @ 16kHz = 64 ms per chunk
-        MAX_SILENCE_CHUNKS = 11   # ~0.70s silence = end of utterance
+        MAX_SILENCE_CHUNKS = 8    # ~0.51s silence = end of utterance
         MIN_SPEECH_CHUNKS = 5     # at least ~0.32s speech
         MAX_BUFFER_CHUNKS = 250   # ~16s max sentence
 
@@ -1513,6 +1621,7 @@ class JarvisLive:
                 is_user_talking = False
                 loud_streak = 0
                 silence_count = 0
+                _drain_queue(self.out_queue)
                 continue
 
             chunk_bytes = msg.get("data", b"")
@@ -1593,7 +1702,8 @@ class JarvisLive:
                             print(f"[Ultron STT] Heard: '{text}'")
                             self.ui.write_log(f"🎤 You: {text}")
                             self._last_user_speech = time.monotonic()
-                            await self._handle_unified_text_command(text)
+                            await self._await_unified_command(text)
+                            _drain_queue(self.out_queue)
                         else:
                             print("[Ultron STT] No speech recognized in utterance.")
                             self.ui.set_state("ONLINE")
@@ -1608,7 +1718,7 @@ class JarvisLive:
         print(f"[Ultron] Running with AI provider: {provider.upper()} ({chosen_model})...")
         self.session = None
         self.out_queue = asyncio.Queue(maxsize=200)
-        self.audio_in_queue = asyncio.Queue()
+        self.audio_in_queue = asyncio.Queue(maxsize=800)
 
         if self._wake_enabled:
             self._ensure_wake_detector()
@@ -1637,7 +1747,8 @@ class JarvisLive:
                 self._briefing_sent = True
                 tg.create_task(self._send_startup_briefing())
 
-    def _execute_tool_sync(self, name: str, args: dict) -> str:
+    def _execute_tool_sync(self, name: str, args: dict, *, source: str = "hud",
+                           _policy_checked: bool = False) -> str:
         if not isinstance(args, dict):
             if isinstance(args, str):
                 try:
@@ -1776,6 +1887,16 @@ class JarvisLive:
             if hasattr(self, "_action_registry") and self._action_registry.has(name):
                 target_name = name
 
+        if _policy_checked or not hasattr(self, "_policy_gate"):
+            return self._dispatch_tool_sync(target_name, args)
+        return self._policy_gate.dispatch(
+            target_name,
+            args,
+            lambda: self._dispatch_tool_sync(target_name, args),
+            source=source,
+        )
+
+    def _dispatch_tool_sync(self, target_name: str, args: dict) -> str:
         if target_name == "save_memory":
             category = args.get("category", "notes")
             key      = args.get("key", "")
@@ -1846,7 +1967,7 @@ class JarvisLive:
             res = self._plugin_registry.run(target_name, args, player=self.ui, session_memory=None)
             return res or "Done."
 
-        return f"Tool '{name}' executed."
+        return f"Tool '{target_name}' executed."
 
     def _tail_active(self) -> bool:
         """True while the speakers may still be finishing our last sentence."""
@@ -1918,7 +2039,42 @@ class JarvisLive:
             pass
 
     def interrupt(self) -> None:
-        """Stop JARVIS mid-speech: drain queued audio and open mic immediately."""
+        """Stop JARVIS mid-speech. Safe to call from the Qt or audio thread."""
+        loop = self._loop
+        if loop is not None and not loop.is_closed():
+            try:
+                running = asyncio.get_running_loop()
+            except RuntimeError:
+                running = None
+            if running is not loop:
+                try:
+                    loop.call_soon_threadsafe(self._interrupt_now)
+                    return
+                except Exception:
+                    pass
+        self._interrupt_now()
+
+    def _interrupt_now(self) -> None:
+        self._interrupt_epoch += 1
+        self._barge_run = 0
+        task = self._unified_task
+        self._unified_task = None
+        if task is not None and not task.done():
+            try:
+                task.cancel()
+            except Exception:
+                pass
+        with self._active_tts_lock:
+            player = self._active_tts_player
+        if player is not None:
+            try:
+                player.stop()
+            except Exception:
+                pass
+        try:
+            sd.stop()
+        except Exception:
+            pass
         self._interrupted = True
         q = self.audio_in_queue
         if q:
@@ -1938,6 +2094,73 @@ class JarvisLive:
         if self._turn_done_event:
             self._turn_done_event.clear()
         self.ui.write_log("SYS: Interrupted — listening...")
+
+    def _note_tts_output(self, pcm, sr: int, level: float) -> None:
+        try:
+            self._out_level = float(level)
+            self._echo.note_output(pcm, sr, float(level))
+        except Exception:
+            pass
+
+    def _barge_in_block(self, indata) -> bool:
+        try:
+            voice = self._echo.is_user_speech(
+                indata, SEND_SAMPLE_RATE, _pcm_level(indata))
+        except Exception:
+            voice = False
+        if not voice:
+            self._barge_run = 0
+            return False
+        self._barge_run += 1
+        try:
+            needed = self._echo.required_blocks
+        except Exception:
+            needed = 5
+        if self._barge_run >= needed:
+            self._barge_run = 0
+            return True
+        return False
+
+    async def _play_tts(self, text: str, *, on_level=None) -> None:
+        from core.tts import create_tts_player
+        player = create_tts_player({"tts_engine": "edgetts"})
+        with self._active_tts_lock:
+            self._active_tts_player = player
+        try:
+            loop = asyncio.get_running_loop()
+            level_cb = on_level if on_level is not None else self.ui.set_audio_level
+            await loop.run_in_executor(
+                None,
+                lambda: player.speak(
+                    text,
+                    on_level=level_cb,
+                    on_reference=self._note_tts_output,
+                ),
+            )
+        finally:
+            with self._active_tts_lock:
+                if self._active_tts_player is player:
+                    self._active_tts_player = None
+
+    async def _await_unified_command(self, text: str, source: str = "hud") -> None:
+        task = asyncio.create_task(self._handle_unified_text_command(text, source=source))
+        self._unified_task = task
+        try:
+            await task
+        except asyncio.CancelledError:
+            if not task.cancelled():
+                task.cancel()
+                raise
+            try:
+                self.ui.clear_active_task(success=False)
+                self.set_speaking(False)
+                self.ui.set_state("ONLINE" if not self.ui.muted else "MUTED")
+            except Exception:
+                pass
+        finally:
+            if self._unified_task is task:
+                self._unified_task = None
+            _drain_queue(self.out_queue)
 
     def speak(self, text: str):
         if not self._loop:
@@ -1964,10 +2187,7 @@ class JarvisLive:
                         pass
                 self.set_speaking(True)
                 try:
-                    from core.tts import create_tts_player
-                    player = create_tts_player({"tts_engine": "edgetts"})
-                    loop = asyncio.get_event_loop()
-                    await loop.run_in_executor(None, lambda: player.speak(text))
+                    await self._play_tts(text)
                 except Exception as e:
                     print(f"[Ultron] TTS error: {e}")
                 finally:
@@ -2091,6 +2311,24 @@ class JarvisLive:
         self.ui.set_state("THINKING")
         self.ui.set_active_task(name, details=str(args))
 
+        if hasattr(self, "_policy_gate"):
+            allowed, policy_msg = self._policy_gate.precheck(
+                name,
+                args,
+                source="live",
+                confirmed_run=lambda n=name, a=dict(args): self._execute_tool_sync(
+                    n, a, source="live-confirmed", _policy_checked=True
+                ),
+            )
+            if not allowed:
+                print(f"[JARVIS] 🔒 Policy {name}: {policy_msg[:100]}")
+                self.ui.clear_active_task(success=False)
+                if not self.ui.muted:
+                    self.ui.set_state("LISTENING")
+                return types.FunctionResponse(
+                    id=fc.id, name=name,
+                    response={"result": policy_msg},
+                )
 
         if name == "save_memory":
             category = args.get("category", "notes")
@@ -2302,15 +2540,15 @@ class JarvisLive:
             # the echo of what we are playing right now", sustained long enough
             # that a cough or a keystroke cannot trigger it.
             if jarvis_speaking:
-                # Nothing is streamed while JARVIS talks.
-                #
-                # Interrupting by voice used to live here: `EchoGuard` can pick a
-                # user out from under our own echo, and `core/echo.py` still does
-                # that for the tail below. Re-enabling is small — classify each
-                # block here and call interrupt() after `required_blocks` of
-                # agreement — but it depends on the listener's room, so it stays
-                # out until it can be tried on real hardware.
+                # EchoGuard separates the user's voice from our own output.
+                # Require sustained agreement so a cough cannot cut the reply.
+                try:
+                    if self._barge_in_block(indata):
+                        loop.call_soon_threadsafe(self.interrupt)
+                except Exception:
+                    pass
                 return
+            self._barge_run = 0
 
             # ── Echo tail ────────────────────────────────────────────────────
             # The speaking flag has dropped but the speakers have not finished.
@@ -2477,7 +2715,17 @@ class JarvisLive:
                             _audio_data = response.data
                             _SLICE = 2400
                             for _i in range(0, len(_audio_data), _SLICE):
-                                self.audio_in_queue.put_nowait(_audio_data[_i : _i + _SLICE])
+                                try:
+                                    self.audio_in_queue.put_nowait(_audio_data[_i : _i + _SLICE])
+                                except asyncio.QueueFull:
+                                    try:
+                                        self.audio_in_queue.get_nowait()
+                                    except asyncio.QueueEmpty:
+                                        pass
+                                    try:
+                                        self.audio_in_queue.put_nowait(_audio_data[_i : _i + _SLICE])
+                                    except asyncio.QueueFull:
+                                        pass
 
                     if response.server_content:
                         sc = response.server_content
@@ -2523,6 +2771,8 @@ class JarvisLive:
                                 self._last_out_logged = ""   # new exchange
                                 self.ui.write_log(f"You: {full_in}")
                                 self._session_log.append(f"User: {full_in}")
+                                if len(self._session_log) > 80:
+                                    del self._session_log[:-80]
                                 if self._dashboard:
                                     asyncio.create_task(self._dashboard.broadcast({
                                         "type": "log", "speaker": "user",
@@ -2542,6 +2792,8 @@ class JarvisLive:
                                 self._last_out_logged = full_out
                                 self.ui.write_log(f"{self._asst_name}: {full_out}")
                                 self._session_log.append(f"{self._asst_name}: {full_out}")
+                                if len(self._session_log) > 80:
+                                    del self._session_log[:-80]
                                 if self._dashboard:
                                     asyncio.create_task(self._dashboard.broadcast({
                                         "type": "log", "speaker": "ultron",
@@ -2580,10 +2832,7 @@ class JarvisLive:
                                             }))
                                         self.set_speaking(True)
                                         try:
-                                            from core.tts import create_tts_player
-                                            player = create_tts_player({"tts_engine": "edgetts"})
-                                            loop = asyncio.get_event_loop()
-                                            await loop.run_in_executor(None, lambda: player.speak(ack, on_level=self.ui.set_audio_level))
+                                            await self._play_tts(ack, on_level=self.ui.set_audio_level)
                                         finally:
                                             self.set_speaking(False)
                                 except Exception as _ae:
@@ -2828,9 +3077,7 @@ class JarvisLive:
                         pass
                 self.set_speaking(True)
                 try:
-                    from core.tts import create_tts_player
-                    player = create_tts_player({"tts_engine": "edgetts"})
-                    await loop.run_in_executor(None, lambda: player.speak(greeting, on_level=self.ui.set_audio_level))
+                    await self._play_tts(greeting, on_level=self.ui.set_audio_level)
                 except Exception as _te:
                     print(f"[Ultron] Greeting speech error: {_te}")
                 finally:
@@ -3134,7 +3381,7 @@ class JarvisLive:
                             pass
                 else:
                     self.ui.write_log(f"[Web]: {text}")
-                    await self._handle_unified_text_command(text)
+                    await self._await_unified_command(text, source="dashboard")
             except asyncio.TimeoutError:
                 pass
             except Exception as e:
@@ -3235,7 +3482,7 @@ class JarvisLive:
                     asyncio.TaskGroup() as tg,
                 ):
                     self.session          = session
-                    self.audio_in_queue   = asyncio.Queue()
+                    self.audio_in_queue   = asyncio.Queue(maxsize=800)
                     self.out_queue        = asyncio.Queue(maxsize=200)
                     self._turn_done_event = asyncio.Event()
 

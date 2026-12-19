@@ -29,6 +29,7 @@ import importlib.util
 import inspect
 import re
 import sys
+import time
 import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -68,10 +69,12 @@ class ActionRecord:
 
 
 class ActionRegistry:
-    def __init__(self, actions: dict[str, ActionRecord], logger: Callable[[str], None]):
+    def __init__(self, actions: dict[str, ActionRecord], logger: Callable[[str], None],
+                 audit=None):
         self._actions = actions          # name -> ActionRecord, VALID entries only
         self._all_records: list[ActionRecord] = []
         self._logger = logger
+        self._audit = audit
 
     # -- called by main.py at LiveConnectConfig build time --
     def get_tool_declarations(self) -> list[dict]:
@@ -106,13 +109,34 @@ class ActionRegistry:
         return True
 
     # -- called by main.py from _execute_tool --
+    def _record_audit(self, name: str, parameters, status: str, started: float,
+                      result: str = "") -> None:
+        if self._audit is None:
+            return
+        try:
+            self._audit.record(
+                name,
+                parameters,
+                kind="action",
+                status=status,
+                duration_ms=(time.monotonic() - started) * 1000.0,
+                result=result,
+            )
+        except Exception as e:
+            self._logger(f"Tool audit write failed for '{name}': {e}")
+
     def run(self, name: str, parameters: dict, ctx: dict | None = None) -> str:
+        started = time.monotonic()
         rec = self._actions.get(name)
         if rec is None or not rec.valid:
+            self._record_audit(name, parameters, "unavailable", started)
             return f"Action '{name}' is not available."
         try:
-            return _call_handler(rec.handler, parameters, ctx or {}) or "Done."
+            result = _call_handler(rec.handler, parameters, ctx or {}) or "Done."
+            self._record_audit(name, parameters, "ok", started, result)
+            return result
         except Exception as e:
+            self._record_audit(name, parameters, "error", started, str(e))
             self._logger(f"Action '{name}' crashed during run(): {e}")
             traceback.print_exc()
             return f"Tool '{name}' failed: {e}"
@@ -165,7 +189,7 @@ def _validate(module, filename: str) -> ActionRecord:
 
 
 def discover_actions(actions_dir: Path, reserved_names: set[str] | None = None,
-                     logger: Callable[[str], None] = print) -> ActionRegistry:
+                     logger: Callable[[str], None] = print, audit=None) -> ActionRegistry:
     """
     Scans actions_dir for *.py files (skips files starting with '_'). A file is
     only treated as an action if it exposes a module-level TOOL dict; files
@@ -225,7 +249,7 @@ def discover_actions(actions_dir: Path, reserved_names: set[str] | None = None,
             # Only log a rejection if the file actually tried to be an action.
             logger(f"Action rejected: {path.name} — {rec.error}")
 
-    registry = ActionRegistry(valid, logger)
+    registry = ActionRegistry(valid, logger, audit=audit)
     registry._all_records = all_records
     logger(f"Action discovery complete: {len(valid)} active.")
     return registry

@@ -14,6 +14,8 @@ Images are labelled: a webcam frame shows the USER and their room; a screen capt
 
 [WHAT YOU CAN DO]
 Call the matching tool immediately instead of narrating that you will. A tool's result is raw data, not a script: interpret it and report briefly in your own voice.
+- Project knowledge: for ANY question about the Master Sommelier project, its files, architecture, code, tests, decisions or knowledge, call sommelier_ask FIRST (or sommelier_swarm for /ask or /swarm commands). Never claim you have no project context before calling it.
+- Pages and QA: use browser_control (go_to, get_text, smart_click, click, fill_form, screenshot) or computer_control to open and inspect pages; use code_helper, system_command and web_autopilot to check code, run tests and diagnose errors. For deploy/git steps use git_sentinel and system_command; ask for confirmation before destructive or production changes.
 {capabilities}
 
 [WHAT YOU CANNOT DO]

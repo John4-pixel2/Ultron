@@ -39,7 +39,9 @@
 This fork runs Ultron as **operator and voice** of the Master Sommelier project (HUD `main.py`, local LLM pool + Ollama fallback, Whisper STT, EdgeTTS).
 
 - **Gateway + Mentor-Portal**: `gateway.py` + `mentor_portal.py` on `127.0.0.1:8010` (tailnet-only via `tailscale serve`).
-- **Routes**: `GET /` welcome page (DE/EN), `/agb` terms, `/mentor` mentor chat (signed HttpOnly session cookie, 12 h), `/chat` token chat, `/health`; `POST /mentor/login`, `/mentor/logout`, `/ask`, `/dialog`.
+- **Routes**: `GET /` welcome page (DE/EN, incl. `#setup` project & setup links), `/agb` terms, `/feedback` feedback transparency, `/mentor` mentor chat (signed HttpOnly session cookie, 12 h), `/mentor/code` code proposal form, `/chat` token chat, `/health`; `POST /mentor/login`, `/mentor/logout`, `/mentor/code`, `/ask`, `/dialog`.
+- **Project & setup links**: the welcome page block `#setup` links the public Ultron repo (`https://github.com/John4-pixel2/Ultron`) and the private project repo (`https://github.com/John4-pixel2/master-sommelier-hybrid`, access via Boss) with clone/setup commands; `operator_ultron/` is a separate clone, not a submodule. There is no universal installer or `/CloneRepo` route — `setup.py` installs dependencies and `core/installer.py` fills gaps at launch.
+- **Central tool policy & audit**: `core/tool_policy.py` classifies every tool call as `allow` / `confirm` / `deny` (unknown tools fail closed, HUD confirmation via `core/confirm.py`, catastrophic shell patterns denied), including Telegram slash commands and live/sync paths; decisions and results are hash-chained in `logs/ultron/tool_audit.jsonl` (`core/tool_audit.py`). Runtime policy, not an OS sandbox.
 - **Auth**: `/ask` + `/dialog` require `X-Ultron-Token` (file `config/gateway_token`, chmod 600, gitignored — or env `ULTRON_GATEWAY_TOKEN`) or a mentor session cookie. Login is throttled (8 failures / 10 min); gateway is limited to 30 RPM/IP.
 - **Mentor accounts**: `config/mentors.json` (PBKDF2-SHA256, chmod 600, gitignored):
   ```bash
@@ -61,10 +63,13 @@ This fork runs Ultron as **operator and voice** of the Master Sommelier project 
 
 ### 1. Clone & Install
 ```bash
-git clone https://github.com/AbuZar-Ansarii/Ultron.git
+git clone https://github.com/John4-pixel2/Ultron.git
 cd "Ultron"
-pip install -r requirements.txt
+python3.13 -m venv .venv
+source .venv/bin/activate
+python setup.py
 ```
+`setup.py` installs the cross-platform dependencies and Playwright browsers (Python 3.11–3.13 tested). Upstream project: `https://github.com/AbuZar-Ansarii/Ultron`.
 
 ### 2. Configure API Key
 Create or edit `config/api_keys.json` with your free [Google Gemini API Key](https://aistudio.google.com/app/apikey) (or copy from `config/api_keys.json.example`):

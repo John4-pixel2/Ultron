@@ -177,6 +177,7 @@ class EchoGuard:
         """Playback stopped — drop the history, keep what was learned."""
         self._hist.clear()
         self._last_sim = 0.0
+        self._run = 0
 
     # ── the two entry points ────────────────────────────────────────────────
 

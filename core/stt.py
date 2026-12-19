@@ -64,8 +64,7 @@ class WhisperSTT:
                 best_of=1,
                 condition_on_previous_text=False,  # no hallucinations, faster
                 without_timestamps=True,
-                vad_filter=True,
-                vad_parameters={"min_silence_duration_ms": 300},
+                vad_filter=False,                  # caller already VAD-segments the audio
             )
             return " ".join(s.text for s in segments).strip()
         except Exception as e:

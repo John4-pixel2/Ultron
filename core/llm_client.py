@@ -45,6 +45,11 @@ _DEFAULTS = {
     "llm_provider": "ollama",   # "ollama" | "openai"
 }
 
+# Bounded answer length keeps chats snappy (TTS and UI wait for the reply)
+# and stops a runaway response from monopolising a free-tier request.
+_MAX_OUTPUT_TOKENS = 600
+_REMOTE_ATTEMPT_TIMEOUT = 15.0
+
 
 def get_llm_provider() -> str:
     """Returns 'ollama' or 'openai' (covers LM Studio, LocalAI, Jan, etc.)."""
@@ -742,6 +747,7 @@ def _call_unified_once(
             "messages": messages,
             "stream": False,
             "keep_alive": -1,
+            "options": {"num_predict": _MAX_OUTPUT_TOKENS},
         }
         if tools:
             payload["tools"] = _format_tools_for_openai(tools)
@@ -808,6 +814,7 @@ def _call_unified_once(
         "model": m,
         "messages": messages,
         "temperature": 0.7,
+        "max_tokens": _MAX_OUTPUT_TOKENS,
     }
     if tools:
         payload["tools"] = _format_tools_for_openai(tools)
@@ -933,18 +940,32 @@ def call_unified(
     candidates += [("ollama", mm) for mm in local_models]
 
     errors = []
+    started = time.monotonic()
+    total_budget = max(10.0, float(timeout))
+    local_reserve = min(10.0, total_budget * 0.25)
+    remote_deadline = started + total_budget - local_reserve
     for cp, cm in candidates:
         route_key = f"{cp}:{cm}"
-        if cp != "ollama" and _cooldown_until.get(route_key, 0.0) > time.time():
+        local = cp == "ollama"
+        if not local and _cooldown_until.get(route_key, 0.0) > time.time():
             print(f"[LLM] {cp} ({cm}) im Cooldown — übersprungen")
             continue
+        now = time.monotonic()
+        if local:
+            remaining = (started + total_budget) - now
+            route_timeout = remaining
+        else:
+            remaining = remote_deadline - now
+            route_timeout = min(_REMOTE_ATTEMPT_TIMEOUT, remaining)
+        if remaining < 2.0:
+            errors.append(f"{cp}/{cm}: Zeitbudget erschöpft")
+            continue
         try:
-            local = cp == "ollama"
             res = _call_unified_once(
                 _compact_for_local(prompt_or_messages) if local else prompt_or_messages,
                 system=None if local else system,
                 tools=None if local else tools,
-                provider=cp, model=cm, timeout=timeout,
+                provider=cp, model=cm, timeout=max(2, int(route_timeout)),
             )
             _cooldown_until.pop(route_key, None)
             if cp == "openrouter":
