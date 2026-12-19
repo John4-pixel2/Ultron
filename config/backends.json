@@ -9,7 +9,6 @@
             "status_path": "/api/system/status",
             "login_path": "/api/auth/login",
             "username": "admin",
-            "password": "admin",
             "swarm_execute_path": "/api/swarm/execute",
             "swarm_status_path": "/api/swarm/status"
         },

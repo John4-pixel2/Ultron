@@ -143,9 +143,11 @@ def probe_all() -> list[dict]:
 def sommelier_login(ep: dict):
     """Returns (ok, token_or_error)."""
     url = ep["base_url"] + ep.get("login_path", "/api/auth/login")
+    cfg = load_config()
+    password = _env_value("SOMMELIER_ADMIN_PASSWORD", cfg) or ep.get("password", "")
     ok, _status, data = request_json(
         "POST", url,
-        payload={"username": ep.get("username", "admin"), "password": ep.get("password", "admin")},
+        payload={"username": ep.get("username", "admin"), "password": password},
         headers={"Content-Type": "application/json"}, timeout=8,
     )
     if not ok or not isinstance(data, dict) or not data.get("access_token"):

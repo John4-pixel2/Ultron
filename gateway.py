@@ -11,8 +11,10 @@ Endpunkte:
 """
 from __future__ import annotations
 
+import hmac
 import json
 import os
+import secrets
 import sys
 import threading
 import time
@@ -20,6 +22,7 @@ from collections import defaultdict
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
@@ -31,6 +34,30 @@ HOST = "127.0.0.1"
 PORT = int(os.getenv("ULTRON_GATEWAY_PORT", "8010") or "8010")
 RPM = int(os.getenv("ULTRON_GATEWAY_RPM", "30") or "30")
 MAX_QUESTION_CHARS = 2000
+
+
+def _load_gateway_token() -> str:
+    env_token = os.getenv("ULTRON_GATEWAY_TOKEN", "").strip()
+    if env_token:
+        return env_token
+    token_path = BASE_DIR / "config" / "gateway_token"
+    try:
+        existing = token_path.read_text(encoding="utf-8").strip()
+        if existing:
+            return existing
+    except OSError:
+        pass
+    token = secrets.token_urlsafe(32)
+    try:
+        token_path.parent.mkdir(parents=True, exist_ok=True)
+        token_path.write_text(token + "\n", encoding="utf-8")
+        os.chmod(token_path, 0o600)
+    except OSError:
+        pass
+    return token
+
+
+GATEWAY_TOKEN = _load_gateway_token()
 
 _rate_lock = threading.Lock()
 _rate_windows: dict[str, list[float]] = {}
@@ -175,15 +202,22 @@ _PAGE = """<!doctype html>
 </style></head><body><main>
 <h1>ULTRON · Operator Gateway</h1>
 <div id="log"></div>
-<form id="f"><input id="q" placeholder="Frage an Ultron…" autocomplete="off">
+<form id="f"><input id="tk" type="password" placeholder="Gateway-Token" autocomplete="off" style="flex:0 0 170px"><input id="q" placeholder="Frage an Ultron…" autocomplete="off">
 <label><input type="checkbox" id="sm"> Master Sommelier befragen</label><button>Fragen</button></form>
 <script>
-const log=document.getElementById('log'),f=document.getElementById('f'),q=document.getElementById('q'),sm=document.getElementById('sm');
+const log=document.getElementById('log'),f=document.getElementById('f'),q=document.getElementById('q'),sm=document.getElementById('sm'),tk=document.getElementById('tk');
+const urlTok=new URLSearchParams(location.search).get('token');
+if(urlTok){sessionStorage.setItem('ultron_token',urlTok);history.replaceState(null,'',location.pathname);}
+tk.value=sessionStorage.getItem('ultron_token')||'';
+tk.addEventListener('change',()=>sessionStorage.setItem('ultron_token',tk.value.trim()));
 function add(cls,txt){const d=document.createElement('div');d.className=cls;d.textContent=txt;log.appendChild(d);log.scrollTop=log.scrollHeight}
-f.addEventListener('submit',async e=>{e.preventDefault();const text=q.value.trim();if(!text)return;
+f.addEventListener('submit',async e=>{e.preventDefault();if(!tk.value.trim()){add('bot','Bitte Gateway-Token eingeben (liegt auf dem Mac in operator_ultron/config/gateway_token).');return;}
+const text=q.value.trim();if(!text)return;
+sessionStorage.setItem('ultron_token',tk.value.trim());
 q.value='';add('me','Du: '+text);add('meta',sm.checked?'Ultron berät sich mit dem Master Sommelier…':'Ultron denkt…');
 const pending=log.lastChild;
-try{const r=await fetch(sm.checked?'/dialog':'/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:text})});
+try{const r=await fetch(sm.checked?'/dialog':'/ask',{method:'POST',headers:{'Content-Type':'application/json','X-Ultron-Token':tk.value.trim()},body:JSON.stringify({question:text})});
+if(r.status===401){pending.remove();add('bot','Token ungültig — bitte Gateway-Token prüfen.');return;}
 const j=await r.json();pending.remove();add('bot','Ultron: '+(j.answer||j.detail||'keine Antwort'));
 add('meta',(j.elapsed_ms?j.elapsed_ms+' ms':'')+(j.sommelier_consulted?' · Sommelier einbezogen':''));}catch(err){pending.remove();add('bot','Fehler: '+err)}});
 </script></main></body></html>
@@ -207,19 +241,34 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                    "application/json; charset=utf-8", extra)
 
+    def _authorized(self, query: dict) -> bool:
+        supplied = (self.headers.get("X-Ultron-Token") or "").strip()
+        if not supplied:
+            auth = self.headers.get("Authorization") or ""
+            if auth.lower().startswith("bearer "):
+                supplied = auth[7:].strip()
+        if not supplied:
+            supplied = (query.get("token") or [""])[0]
+        return bool(supplied) and hmac.compare_digest(supplied, GATEWAY_TOKEN)
+
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
+        path = self.path.split("?", 1)[0]
+        if path in ("/", "/index.html"):
             self._send(200, _PAGE.encode("utf-8"), "text/html; charset=utf-8")
-        elif self.path == "/health":
+        elif path == "/health":
             self._json(200, {"status": "ok", "service": "ultron-gateway", "rpm_limit": RPM})
         else:
             self._json(404, {"detail": "not found"})
 
     def do_POST(self):
-        if self.path not in ("/ask", "/dialog"):
+        parsed = urlparse(self.path)
+        if parsed.path not in ("/ask", "/dialog"):
             self._json(404, {"detail": "not found"})
             return
-        with_sommelier = self.path == "/dialog"
+        if not self._authorized(parse_qs(parsed.query)):
+            self._json(401, {"detail": "Gateway-Token fehlt oder ungültig (Header X-Ultron-Token)"})
+            return
+        with_sommelier = parsed.path == "/dialog"
         ip = self.client_address[0]
         allowed, retry_after = _check_rate(ip)
         if not allowed:
