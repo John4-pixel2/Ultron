@@ -1,0 +1,31 @@
+{
+    "project_root": "/Users/johannesschreiber/PycharmProjects/PythonProject10",
+    "env_file": ".env",
+    "endpoints": {
+        "master_sommelier": {
+            "label": "Master Sommelier API",
+            "base_url": "http://localhost:8000",
+            "health_path": "/health",
+            "status_path": "/api/system/status",
+            "login_path": "/api/auth/login",
+            "username": "admin",
+            "password": "admin",
+            "swarm_execute_path": "/api/swarm/execute",
+            "swarm_status_path": "/api/swarm/status"
+        },
+        "free_llm": {
+            "label": "FreeLLMAPI Free-Pool",
+            "base_url": "http://localhost:3001/v1",
+            "base_url_env": "FREE_LLM_API_URL",
+            "health_path": "/models",
+            "key_env": "FREE_LLM_API_KEY",
+            "default_model": "auto"
+        },
+        "ollama": {
+            "label": "Ollama (lokal)",
+            "base_url": "http://localhost:11434",
+            "health_path": "/api/tags",
+            "default_model": "qwen3.5:2b"
+        }
+    }
+}

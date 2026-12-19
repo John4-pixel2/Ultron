@@ -17,37 +17,39 @@ class WhisperSTT:
         print(f"[STT] Loading Whisper '{model_name}'…")
         try:
             import torch
-            device  = "cuda" if torch.cuda.is_available() else "cpu"
-            compute = "float16" if device == "cuda" else "int8"
+            cuda = torch.cuda.is_available()
         except Exception:
-            device, compute = "cpu", "int8"
+            cuda = False
 
-        try:
-            self._model = WhisperModel(model_name, device=device, compute_type=compute)
-        except Exception as _first_err:
-            # Offline flag set but model not cached yet → clear flags and download once.
-            # Keywords cover multiple huggingface_hub error message variants across versions.
-            _e = str(_first_err).lower()
-            _offline_keywords = (
-                "offline", "not found", "cache", "localentry",
-                "does not exist", "outgoing", "local_files_only",
-            )
-            if any(k in _e for k in _offline_keywords):
-                print(f"[STT] Whisper '{model_name}' not in local cache — downloading (one-time, internet required)…")
-                os.environ.pop("HF_HUB_OFFLINE",      None)
-                os.environ.pop("TRANSFORMERS_OFFLINE", None)
-                os.environ.pop("HF_DATASETS_OFFLINE",  None)
-                try:
-                    self._model = WhisperModel(model_name, device=device, compute_type=compute)
-                except Exception as _dl_err:
-                    raise RuntimeError(
-                        f"Whisper '{model_name}' model download failed.\n"
-                        f"Internet access is required the first time to download the speech model (~75–290 MB).\n"
-                        f"After the first download it runs fully offline.\n"
-                        f"Details: {_dl_err}"
-                    ) from _dl_err
-            else:
+        def _build(dev: str, ctype: str):
+            try:
+                return WhisperModel(model_name, device=dev, compute_type=ctype)
+            except Exception as _first_err:
+                # Offline flag set but model not cached yet → clear flags and download once.
+                # Keywords cover multiple huggingface_hub error message variants across versions.
+                _e = str(_first_err).lower()
+                _offline_keywords = (
+                    "offline", "not found", "cache", "localentry",
+                    "does not exist", "outgoing", "local_files_only",
+                )
+                if any(k in _e for k in _offline_keywords):
+                    print(f"[STT] Whisper '{model_name}' not in local cache — downloading (one-time, internet required)…")
+                    os.environ.pop("HF_HUB_OFFLINE",      None)
+                    os.environ.pop("TRANSFORMERS_OFFLINE", None)
+                    os.environ.pop("HF_DATASETS_OFFLINE",  None)
+                    try:
+                        return WhisperModel(model_name, device=dev, compute_type=ctype)
+                    except Exception as _dl_err:
+                        raise RuntimeError(
+                            f"Whisper '{model_name}' model download failed.\n"
+                            f"Internet access is required the first time to download the speech model (~75–290 MB).\n"
+                            f"After the first download it runs fully offline.\n"
+                            f"Details: {_dl_err}"
+                        ) from _dl_err
                 raise
+
+        device, compute = ("cuda", "float16") if cuda else ("cpu", "int8")
+        self._model = _build(device, compute)
 
         self._language = None if (not language or language.strip().lower() == "auto") else language.strip().lower()
         print(f"[STT] Whisper '{model_name}' ready ({device})")
@@ -61,6 +63,7 @@ class WhisperSTT:
                 beam_size=1,                       # greedy — 2-3x faster
                 best_of=1,
                 condition_on_previous_text=False,  # no hallucinations, faster
+                without_timestamps=True,
                 vad_filter=True,
                 vad_parameters={"min_silence_duration_ms": 300},
             )

@@ -428,15 +428,44 @@ def is_hindi_content(text: str) -> bool:
     return len(words.intersection(hinglish_markers)) >= 2
 
 
+_FEMALE_DEFAULT_HINTS = ("aria", "jenny", "swara", "female", "kore", "aoede", "friday", "nova", "katja", "svetlana")
+
+_GERMAN_WORDS = {
+    "der", "die", "das", "und", "ist", "nicht", "ich", "du", "wir", "mit", "für",
+    "auf", "ein", "eine", "den", "dem", "zu", "von", "auch", "noch", "wie", "was",
+    "werden", "wird", "haben", "hat", "sind", "kann", "muss", "jetzt", "schon",
+    "guten", "abend", "morgen", "danke", "bitte", "nein", "ja", "herr", "frau",
+    "sehr", "aber", "oder", "sofort", "bereit", "fertig", "erledigt", "offen",
+}
+
+
+def is_russian_content(text: str) -> bool:
+    """Detects Cyrillic script (Russian)."""
+    return bool(text and re.search(r"[\u0400-\u04FF]", text))
+
+
+def is_german_content(text: str) -> bool:
+    """Detects German via umlauts/ß or common German function words."""
+    if not text:
+        return False
+    if re.search(r"[äöüÄÖÜß]", text):
+        return True
+    words = set(re.findall(r"\b[a-z]+\b", text.lower()))
+    return len(words.intersection(_GERMAN_WORDS)) >= 2
+
+
 def resolve_voice_for_text(text: str, default_voice: str) -> str:
     """Dynamically routes text to an appropriate high-fidelity neural voice."""
+    v_lower = (default_voice or "").lower()
+    female = any(f in v_lower for f in _FEMALE_DEFAULT_HINTS)
     if is_hindi_content(text):
-        v_lower = (default_voice or "").lower()
         # If user selected a female assistant voice (FRIDAY, Nova), use Swara
-        if any(f in v_lower for f in ("aria", "jenny", "swara", "female", "kore", "aoede", "friday", "nova")):
-            return "hi-IN-SwaraNeural"
         # For Ultron and other male personas, use deep commanding Madhur Neural
-        return "hi-IN-MadhurNeural"
+        return "hi-IN-SwaraNeural" if female else "hi-IN-MadhurNeural"
+    if is_russian_content(text):
+        return "ru-RU-SvetlanaNeural" if female else "ru-RU-DmitryNeural"
+    if is_german_content(text):
+        return "de-DE-KatjaNeural" if female else "de-DE-ConradNeural"
     return default_voice
 
 

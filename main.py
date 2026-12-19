@@ -98,6 +98,7 @@ def get_base_dir():
 BASE_DIR        = get_base_dir()
 API_CONFIG_PATH = BASE_DIR / "config" / "api_keys.json"
 PROMPT_PATH     = BASE_DIR / "core" / "prompt.txt"
+BRIEFING_PATH   = BASE_DIR / "core" / "project_briefing.md"
 # The conversation's model. A NAME, not a decision: the ladder lives in
 # core/gemini.py and this is only whichever rung is currently in use, kept here
 # as a module attribute because plugins read it (chat_takeover asks main for it
@@ -276,6 +277,97 @@ def _describe_limits(has_vision: bool, has_mic: bool) -> str:
             "- You hear nothing while the microphone is muted, and you cannot "
             "unmute it yourself.")
     return "\n".join(out)
+
+
+def _load_project_briefing() -> str:
+    try:
+        return BRIEFING_PATH.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+# Always sent to the LLM: the operator role plus basic controls. Everything else
+# is attached per request only when the utterance touches it.
+_CORE_TOOL_NAMES = {
+    "sommelier_swarm", "sommelier_ask", "sommelier_backend_status",
+    "web_search", "open_app", "file_controller",
+    "reminder", "quick_timer",
+    "save_memory", "recall_memory", "undo", "system_status",
+}
+
+# German utterance stems → English words used in the tool descriptions.
+_DE_EN_HINTS = {
+    "erinner": "remind", "erinnerung": "reminder", "wecker": "timer",
+    "wetter": "weather", "suche": "search", "such": "search",
+    "öffne": "open", "oeffne": "open", "starte": "launch", "schliesse": "close",
+    "schließe": "close", "lautstärke": "volume", "bildschirm": "screen",
+    "fenster": "window", "datei": "file", "ordner": "folder", "prozess": "process",
+    "netzwerk": "network", "zwischenablage": "clipboard", "nachricht": "message",
+    "sende": "send", "musik": "media", "abspielen": "play", "schwarm": "swarm",
+    "speicher": "memory", "aufräumen": "purge", "bereinige": "purge",
+    "recherche": "search", "browser": "browser", "chrome": "browser",
+    "überwache": "monitor", "monitor": "monitor", "git": "git", "code": "code",
+}
+
+
+def _compact_decl(d: dict) -> dict:
+    """Cuts long prose out of a tool schema while keeping every parameter intact."""
+    out = dict(d)
+    desc = out.get("description")
+    if isinstance(desc, str) and len(desc) > 220:
+        out["description"] = desc[:217].rstrip() + "…"
+
+    def _trim(node):
+        if not isinstance(node, dict):
+            return node
+        node = dict(node)
+        if isinstance(node.get("description"), str) and len(node["description"]) > 90:
+            node["description"] = node["description"][:87].rstrip() + "…"
+        if isinstance(node.get("properties"), dict):
+            node["properties"] = {k: _trim(v) for k, v in node["properties"].items()}
+        if isinstance(node.get("items"), dict):
+            node["items"] = _trim(node["items"])
+        return node
+
+    if isinstance(out.get("parameters"), dict):
+        out["parameters"] = _trim(out["parameters"])
+    return out
+
+
+def _select_tool_declarations(user_text: str, declarations: list) -> list:
+    """Per-request tool subset: core tools + tools whose name/description match
+    the utterance. The full catalogue is ~56 KB (~14k tokens) per call, which
+    slows every reply and trips free-tier request limits."""
+    import re
+    low = (user_text or "").lower()
+    words = {w for w in re.findall(r"[a-zäöüß0-9_]{3,}", low)}
+    words |= {part for w in list(words) for part in w.split("_") if len(part) >= 3}
+    for stem, hint in _DE_EN_HINTS.items():
+        if stem in low:
+            words.add(hint)
+
+    def name_of(d):
+        return str((d.get("name") if isinstance(d, dict) else getattr(d, "name", "")) or "")
+
+    def desc_of(d):
+        return str((d.get("description") if isinstance(d, dict) else getattr(d, "description", "")) or "")
+
+    scored = []
+    for d in declarations:
+        n = name_of(d)
+        if not n or n in _CORE_TOOL_NAMES:
+            continue
+        hay = (n.replace("_", " ") + " " + desc_of(d)).lower()
+        score = sum(1 for w in words if w in hay)
+        if score > 0:
+            scored.append((score, n, d))
+    scored.sort(key=lambda x: -x[0])
+
+    chosen = [d for d in declarations if name_of(d) in _CORE_TOOL_NAMES]
+    for _s, _n, d in scored[:6]:
+        if d not in chosen:
+            chosen.append(d)
+    return [_compact_decl(d) for d in chosen]
 
 
 def _render_prompt(template: str, values: dict) -> str:
@@ -715,7 +807,7 @@ class JarvisLive:
                 print(f"[Ultron] Screen Mind-Reader fault: {ex}")
         threading.Thread(target=_execute_mind_reader, daemon=True).start()
 
-    def _build_full_system_prompt(self) -> tuple[str, list]:
+    def _build_full_system_prompt(self, user_text: str | None = None) -> tuple[str, list]:
         """
         Builds the unified system instruction containing:
         - Current time & date
@@ -762,12 +854,15 @@ class JarvisLive:
         if hasattr(self, "_plugin_registry"):
             _all_decls += self._plugin_registry.get_tool_declarations()
 
+        _decls_for_call = (_select_tool_declarations(user_text, _all_decls)
+                           if user_text else _all_decls)
         _names = {(d.get("name") if isinstance(d, dict) else getattr(d, "name", ""))
                   for d in _all_decls}
         sys_prompt = _render_prompt(sys_prompt, {
             "assistant_name": self._asst_name,
+            "user_name": _user_name or "Boss",
             "platform": f"{_platform.system()} {_platform.release()}".strip(),
-            "capabilities": _describe_tools(_all_decls),
+            "capabilities": _describe_tools(_decls_for_call),
             "limits": _describe_limits(
                 has_vision="screen_process" in _names,
                 has_mic=True,
@@ -784,11 +879,14 @@ class JarvisLive:
         )
 
         parts = [time_ctx, identity_ctx, hindi_speech_ctx]
+        briefing = _load_project_briefing()
+        if briefing:
+            parts.append(briefing + "\n\n")
         if mem_str:
             parts.append(mem_str)
         parts.append(sys_prompt)
 
-        return "\n".join(parts), _all_decls
+        return "\n".join(parts), _decls_for_call
 
     def _execute_telegram_command(self, text: str) -> str:
         """Execute command received from Telegram phone client and return reply text."""
@@ -800,7 +898,7 @@ class JarvisLive:
         print(f"[Telegram] Remote command from Boss: '{text}'")
         self.ui.write_log(f"Telegram (Boss): {text}")
 
-        sys_prompt, tools_decl = self._build_full_system_prompt()
+        sys_prompt, tools_decl = self._build_full_system_prompt(text)
 
         try:
             res = llm_client.call_unified(
@@ -1199,8 +1297,8 @@ class JarvisLive:
                 pass
         print(f"[Ultron] Processing command: '{text}' using {provider.upper()} ({model})...")
 
-        # Build unified prompt & tool declarations
-        sys_prompt, tools_decl = self._build_full_system_prompt()
+        # Build unified prompt & tool declarations (tools filtered to this utterance)
+        sys_prompt, tools_decl = self._build_full_system_prompt(text)
 
         loop = asyncio.get_event_loop()
         try:
@@ -1349,15 +1447,36 @@ class JarvisLive:
 
 
     async def _unified_audio_stt_worker(self):
-        """Processes microphone audio in Unified mode using SpeechRecognition and adaptive VAD."""
+        """Processes microphone audio in Unified mode: local Whisper (default) or Google STT, with adaptive VAD."""
         import speech_recognition as sr
         recognizer = sr.Recognizer()
         recognizer.energy_threshold = 200
         recognizer.dynamic_energy_threshold = False
+        recognizer.operation_timeout = 10
+
+        from memory.config_manager import load_api_keys
+        _stt_cfg = load_api_keys()
+        _stt_engine = str(_stt_cfg.get("stt_engine", "whisper")).strip().lower()
+        whisper = None
+        if _stt_engine == "whisper":
+            try:
+                # Load from local cache first: an online hub check can hang for minutes.
+                # WhisperSTT clears the flag itself and downloads once if the model is missing.
+                import os
+                os.environ.setdefault("HF_HUB_OFFLINE", "1")
+                from core.stt import WhisperSTT
+                whisper = await asyncio.to_thread(
+                    WhisperSTT,
+                    str(_stt_cfg.get("stt_model", "small")),
+                    str(_stt_cfg.get("stt_language", "auto")),
+                )
+            except Exception as e:
+                print(f"[Ultron STT] Lokales Whisper nicht verfügbar ({e}) — Fallback auf Google STT")
 
         speech_buffer: list[bytes] = []
         pre_roll: list[bytes] = []
         silence_count = 0
+        loud_streak = 0
         is_user_talking = False
         ambient_rms = 4.0
 
@@ -1380,6 +1499,7 @@ class JarvisLive:
                 speech_buffer.clear()
                 pre_roll.clear()
                 is_user_talking = False
+                loud_streak = 0
                 silence_count = 0
                 continue
 
@@ -1393,21 +1513,28 @@ class JarvisLive:
             except Exception:
                 rms = 0.0
 
-            # Dynamic thresholds adapted to room ambient noise
-            speech_start_thr = max(14.0, ambient_rms * 2.2)
-            speech_end_thr   = max(9.0, ambient_rms * 1.4)
+            # Dynamic thresholds adapted to room ambient noise. The ambient floor is
+            # tracked unconditionally: fans/CPU noise (RMS ~50) used to sit above the
+            # fixed floor and trigger a transcription every few seconds.
+            speech_start_thr = max(60.0, ambient_rms * 2.2)
+            speech_end_thr   = max(30.0, ambient_rms * 1.5)
 
             if not is_user_talking:
-                # Slowly adapt ambient noise floor during room silence
-                if rms < 20.0:
-                    ambient_rms = 0.95 * ambient_rms + 0.05 * rms
+                ambient_rms = 0.95 * ambient_rms + 0.05 * rms
 
                 pre_roll.append(chunk_bytes)
                 if len(pre_roll) > 5:
                     pre_roll.pop(0)
 
                 if rms > speech_start_thr:
+                    loud_streak += 1
+                else:
+                    loud_streak = 0
+
+                # 2 chunks (~128 ms) of loud audio: filters clicks/short transients
+                if loud_streak >= 2:
                     is_user_talking = True
+                    loud_streak = 0
                     silence_count = 0
                     speech_buffer = list(pre_roll)
                     speech_buffer.append(chunk_bytes)
@@ -1433,6 +1560,13 @@ class JarvisLive:
                         print(f"[Ultron STT] Sentence finished ({len(pcm_payload)} bytes). Transcribing...")
 
                         def _transcribe(data: bytes) -> str:
+                            if whisper is not None:
+                                try:
+                                    arr = np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
+                                    return whisper.transcribe(arr).strip()
+                                except Exception as e:
+                                    print(f"[Ultron STT] Whisper-Fehler: {e}")
+                                    return ""
                             try:
                                 aud = sr.AudioData(data, SEND_SAMPLE_RATE, 2)
                                 return recognizer.recognize_google(aud).strip()
@@ -2193,9 +2327,15 @@ class JarvisLive:
             if not self.ui.muted and not self._phone_active:
                 data = indata.tobytes()
                 if self.out_queue is not None:
+                    def _enqueue(payload):
+                        # drop instead of raising QueueFull into the event loop
+                        try:
+                            self.out_queue.put_nowait(payload)
+                        except asyncio.QueueFull:
+                            pass
                     try:
                         loop.call_soon_threadsafe(
-                            self.out_queue.put_nowait,
+                            _enqueue,
                             {"data": data, "mime_type": "audio/pcm"}
                         )
                     except Exception:
@@ -2816,9 +2956,9 @@ class JarvisLive:
             "Output ONLY the summary text, nothing else:\n\n" + convo
         )
         try:
-            from core import gemini
+            from core import llm_client
             summary = await asyncio.to_thread(
-                gemini.text, prompt, gemini.SMART, None, 30_000,
+                llm_client.call_unified_text, prompt, None, None, None, 25,
             )
             if summary:
                 save_session_summary(summary, lang)

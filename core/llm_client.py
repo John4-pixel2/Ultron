@@ -623,7 +623,7 @@ def _format_tools_for_openai(raw_tools: list) -> list:
     return formatted
 
 
-def call_unified(
+def _call_unified_once(
     prompt_or_messages,
     system: str | None = None,
     tools: list | None = None,
@@ -632,7 +632,7 @@ def call_unified(
     timeout: int = 60,
 ) -> dict:
     """
-    Unified multi-provider client for Ultron.
+    Single-provider LLM call for Ultron.
     Supports:
       - 'gemini': Google GenAI API
       - 'ollama': Local or remote Ollama server
@@ -747,6 +747,10 @@ def call_unified(
             payload["tools"] = _format_tools_for_openai(tools)
         try:
             resp = requests.post(endpoint, json=payload, timeout=timeout)
+            if resp.status_code == 400 and tools and "does not support tools" in resp.text:
+                # Small local models (e.g. gemma3:1b) can't take tool schemas; still answer in plain chat.
+                payload.pop("tools", None)
+                resp = requests.post(endpoint, json=payload, timeout=timeout)
             resp.raise_for_status()
             data = resp.json()
             msg = data.get("message", {})
@@ -809,9 +813,20 @@ def call_unified(
         payload["tools"] = _format_tools_for_openai(tools)
         payload["tool_choice"] = "auto"
 
+    resp = None
+    for attempt in range(2):
+        try:
+            resp = requests.post(endpoint, headers=headers, json=payload, timeout=timeout)
+            resp.raise_for_status()
+            break
+        except Exception as e:
+            status = getattr(getattr(e, "response", None), "status_code", 0) or 0
+            if attempt == 0 and status >= 500:
+                time.sleep(1.5)
+                continue
+            print(f"[LLM] {p} call failed at {endpoint}: {e}")
+            raise
     try:
-        resp = requests.post(endpoint, headers=headers, json=payload, timeout=timeout)
-        resp.raise_for_status()
         res_json = resp.json()
         choice = res_json.get("choices", [{}])[0]
         msg = choice.get("message", {})
@@ -839,6 +854,112 @@ def call_unified(
     except Exception as e:
         print(f"[LLM] {p} call failed at {endpoint}: {e}")
         raise
+
+
+# Only routes that actually deliver stay in the chain: the pool's own auto-router
+# (fails over across every healthy model), then verified single models. Invalid
+# keys, unpaid providers and dead models were cleaned out of the pool DB.
+_POOL_FALLBACK_MODELS = [
+    "auto",
+    "openai/gpt-oss-120b",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+]
+
+# Last model that actually answered — tried first on the next call.
+_last_working_model: dict[str, str] = {}
+
+# Models that just answered 429 (rate/token limit) are skipped for a cooldown
+# window so rapid follow-up utterances go straight to the next healthy route
+# instead of burning retries against a throttled model.
+_COOLDOWN_SECONDS = 45.0
+_cooldown_until: dict[str, float] = {}
+
+# Tiny local models choke on the full roleplay/JARVIS prompt and answer slowly
+# (or in English brackets); when we fall back to them, hand over a slim context.
+_LOCAL_FALLBACK_SYSTEM = (
+    "Du bist Ultron, Operator- und SEO-Partner von Johannes im Projekt Master Sommelier. "
+    "Antworte kurz, sachlich und auf Deutsch. Keine Rollenspiel-Klammern."
+)
+
+
+def _compact_for_local(prompt_or_messages) -> list | str:
+    if isinstance(prompt_or_messages, str):
+        return prompt_or_messages
+    msgs = [
+        {"role": m.get("role"), "content": str(m.get("content") or "")[:500]}
+        for m in prompt_or_messages
+        if m.get("role") in ("user", "assistant") and m.get("content")
+    ]
+    return [{"role": "system", "content": _LOCAL_FALLBACK_SYSTEM}] + msgs[-6:]
+
+
+def call_unified(
+    prompt_or_messages,
+    system: str | None = None,
+    tools: list | None = None,
+    provider: str | None = None,
+    model: str | None = None,
+    timeout: int = 60,
+) -> dict:
+    """Calls the configured provider and automatically fails over to other pool
+    models (then local Ollama) when the primary route errors."""
+    from memory import config_manager
+
+    p = (provider or config_manager.get_ai_provider() or "gemini").lower()
+    m = model or config_manager.get_ai_model()
+
+    if p != "openrouter":
+        return _call_unified_once(
+            prompt_or_messages, system=system, tools=tools,
+            provider=p, model=m, timeout=timeout,
+        )
+
+    cfg = config_manager.load_api_keys() or {}
+    fallbacks = cfg.get("ai_fallback_models") or _POOL_FALLBACK_MODELS
+    ordered: list[str] = []
+    last_ok = _last_working_model.get("openrouter")
+    if last_ok:
+        ordered.append(last_ok)
+    if m and m not in ordered:
+        ordered.append(m)
+    for fm in fallbacks:
+        if fm not in ordered:
+            ordered.append(fm)
+    candidates: list[tuple[str, str]] = [("openrouter", mm) for mm in ordered]
+
+    local_models = [cfg.get("llm_model") or "gemma3:1b"]
+    if "gemma3:1b" not in local_models:
+        local_models.append("gemma3:1b")
+    candidates += [("ollama", mm) for mm in local_models]
+
+    errors = []
+    for cp, cm in candidates:
+        route_key = f"{cp}:{cm}"
+        if cp != "ollama" and _cooldown_until.get(route_key, 0.0) > time.time():
+            print(f"[LLM] {cp} ({cm}) im Cooldown — übersprungen")
+            continue
+        try:
+            local = cp == "ollama"
+            res = _call_unified_once(
+                _compact_for_local(prompt_or_messages) if local else prompt_or_messages,
+                system=None if local else system,
+                tools=None if local else tools,
+                provider=cp, model=cm, timeout=timeout,
+            )
+            _cooldown_until.pop(route_key, None)
+            if cp == "openrouter":
+                _last_working_model["openrouter"] = cm
+            if errors:
+                print(f"[LLM] Fallback erfolgreich: {cp} ({cm})")
+            return res
+        except Exception as e:
+            status = getattr(getattr(e, "response", None), "status_code", 0) or 0
+            if status == 429:
+                _cooldown_until[route_key] = time.time() + _COOLDOWN_SECONDS
+            errors.append(f"{cp}/{cm}: {str(e)[:160]}")
+            if len(candidates) > 1:
+                print(f"[LLM] {cp} ({cm}) fehlgeschlagen: {str(e)[:110]}")
+    raise RuntimeError("Alle LLM-Routen fehlgeschlagen: " + " | ".join(errors))
 
 
 def call_unified_text(
