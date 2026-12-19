@@ -4,3 +4,4 @@
 - Freigaben-Daten: data/swarm_approvals.json (Status pending/approved/rejected/executed, Notizen). Dashboard (scripts/swarm_dashboard.py, :8501) zeigt Übersicht/Freigaben/Advisor/Sommelier/History und erlaubt Approve/Reject (HITL).
 - Stündlicher Lauf: launchd com.sommelier.swarm → scripts/run_swarm_cycle.py (lock logs/swarm/run.lock; Ergebnis logs/swarm/latest.json, cycle_*.json); 1 beratender LLM-Call, 6 deterministische Swarm-Rollen, danach Supabase-Sync als Subprozess.
 - Approve/Reject im Dashboard schreiben direkt in data/swarm_approvals.json; Ausführung im nächsten Zyklus.
+- QnA-Eval: operator_ultron/scripts/qna_eval.py (--prompt-only deterministisch, --live gegen Gateway); stündlicher Swarm-Lauf prüft die Prompt-Abdeckung, schreibt logs/evals/qna_prompt_latest.json und legt bei Lücken eine einfache OK-Freigabe (kind=qna_coverage) an; Dashboard zeigt Prompt-/Live-Scores und Lücken.

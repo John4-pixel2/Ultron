@@ -1,0 +1,170 @@
+[
+  {
+    "id": "mentor_portal",
+    "question": "Was macht das Mentor-Portal, wie funktioniert Login mit AGB und Tailscale?",
+    "expected_topics": ["mentor_portal"],
+    "must_include": [
+      "agb_acceptances.jsonl",
+      "Tailscale",
+      "ultron_mentor_session",
+      "X-Ultron-Token",
+      "Master <Anzeigename>"
+    ],
+    "live": true,
+    "live_groups": [
+      ["mentor"],
+      ["tailscale"],
+      ["agb", "bedingung", "terms"],
+      ["login"]
+    ]
+  },
+  {
+    "id": "swarm_approvals",
+    "question": "Wie laufen Swarm-Freigaben mit HUD-Confirm und dem stündlichen Zyklus?",
+    "expected_topics": ["swarm_approvals"],
+    "must_include": [
+      "core/confirm.py",
+      "run_swarm_cycle.py",
+      "swarm_approvals.json",
+      "pending/approved/rejected/executed"
+    ],
+    "live": true,
+    "live_groups": [
+      ["freigabe", "approval", "vorschlag"],
+      ["confirm", "bestätig", "hud"],
+      ["swarm"]
+    ]
+  },
+  {
+    "id": "auth_supabase",
+    "question": "Wie sind Auth, JWT, CORS und Supabase mit RLS abgesichert?",
+    "expected_topics": ["auth_supabase"],
+    "must_include": [
+      "SOMMELIER_ADMIN_PASSWORD",
+      "CORS_ORIGINS",
+      "service_role",
+      "auth.uid()",
+      "Einbahnstraße"
+    ],
+    "live": true,
+    "live_groups": [
+      ["jwt", "auth"],
+      ["cors"],
+      ["supabase"],
+      ["rls", "row level"]
+    ]
+  },
+  {
+    "id": "llm_language",
+    "question": "Wie funktioniert der LLM-Fallback bei 429, Cooldown, Ollama und TTS/STT?",
+    "expected_topics": ["llm_language"],
+    "must_include": [
+      "45 s",
+      "gemma3:1b",
+      "faster-whisper",
+      "de-DE-ConradNeural"
+    ],
+    "live": true,
+    "live_groups": [
+      ["429", "cooldown"],
+      ["ollama"],
+      ["fallback"]
+    ]
+  },
+  {
+    "id": "masterschool",
+    "question": "Was ist der Stand bei Masterschool, dem Task-Loop und verworfenen Tools wie CrewAI oder Hermes?",
+    "expected_topics": ["masterschool"],
+    "must_include": [
+      "57/164",
+      "CrewAI",
+      "Hermes",
+      "scripts/masterschool"
+    ],
+    "live": true,
+    "live_groups": [
+      ["masterschool"],
+      ["57/164", "57", "164"],
+      ["crewai"],
+      ["hermes"]
+    ]
+  },
+  {
+    "id": "mentor_swarm_dual",
+    "question": "Wie sind Mentor-Portal Gateway Token und Swarm Freigaben abgesichert?",
+    "expected_topics": ["mentor_portal", "swarm_approvals"],
+    "must_include": [
+      "X-Ultron-Token",
+      "core/confirm.py"
+    ],
+    "live": true,
+    "live_groups": [
+      ["mentor"],
+      ["token"],
+      ["swarm"],
+      ["freigabe", "approval"]
+    ]
+  },
+  {
+    "id": "generic_status",
+    "question": "Wie ist der allgemeine Projektstatus?",
+    "expected_topics": [],
+    "must_include": [
+      "PROJEKT-MAP",
+      "Master Sommelier = Fakten-/Wissens-Gehirn",
+      "Ultron = Operator & Stimme"
+    ],
+    "must_exclude": ["[THEMA:"],
+    "live": true,
+    "live_groups": [
+      ["projekt", "system"],
+      ["swarm"],
+      ["rls", "freigabe", "approval", "dashboard"]
+    ]
+  },
+  {
+    "id": "qna_eval",
+    "question": "Wie funktioniert die QnA-Eval und wo erscheint schlechte Abdeckung als Freigabe?",
+    "expected_topics": ["swarm_approvals"],
+    "must_include": [
+      "qna_eval.py",
+      "logs/evals/qna_prompt_latest.json",
+      "kind=qna_coverage"
+    ],
+    "live": true,
+    "live_groups": [
+      ["qna", "eval"],
+      ["abdeckung", "coverage"],
+      ["freigabe", "approval", "dashboard"]
+    ]
+  },
+  {
+    "id": "mentor_english",
+    "question": "How does the mentor portal login work with terms and Tailscale?",
+    "lang": "en",
+    "mentor_name": "Jane Doe",
+    "expected_topics": ["mentor_portal"],
+    "must_include": [
+      "You are Ultron",
+      "Master Jane Doe",
+      "agb_acceptances.jsonl"
+    ],
+    "live": false
+  },
+  {
+    "id": "dialog_roles",
+    "question": "Erkläre die Rollenverteilung im Projekt: Wissens-Gehirn und Operator.",
+    "endpoint": "dialog",
+    "expected_topics": [],
+    "must_include": [
+      "Master Sommelier = Fakten-/Wissens-Gehirn",
+      "Ultron = Operator & Stimme"
+    ],
+    "live": true,
+    "live_groups": [
+      ["sommelier"],
+      ["ultron"],
+      ["operator", "wissens"]
+    ]
+  }
+]
