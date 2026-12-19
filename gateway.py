@@ -4,7 +4,10 @@ Start:  python gateway.py            (bindet nur 127.0.0.1:8010)
         ULTRON_GATEWAY_PORT=8010 ULTRON_GATEWAY_RPM=30 python gateway.py
 
 Endpunkte:
-  GET  /          Mini-Chatseite (als Link aus dem Master-Sommelier-Dashboard nutzbar)
+  GET  /          Mentor-Portal (Willkommensseite + Login, AGB-Zustimmung)
+  GET  /agb       Nutzungsbedingungen & Datenschutzhinweise
+  GET  /mentor    Mentor-Chat (Session-Cookie erforderlich)
+  GET  /chat      Mini-Chatseite mit Gateway-Token (Dashboard/Operator)
   GET  /health    {"status": "ok"}
   POST /ask       {"question": "..."}  ->  {"answer": "...", "elapsed_ms": 123, "sommelier_consulted": false}
   POST /dialog    wie /ask, fragt vorher die Master-Sommelier-Wissensbasis (1 A2A-Turn, keine LLM-Kosten)
@@ -20,6 +23,7 @@ import threading
 import time
 from collections import defaultdict
 from datetime import datetime
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -29,11 +33,35 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from core.llm_client import call_unified  # noqa: E402
+from mentor_portal import (  # noqa: E402
+    LANG_COOKIE,
+    SESSION_COOKIE,
+    SESSION_TTL_SECONDS,
+    authenticate as mentor_authenticate,
+    clear_login_failures,
+    load_terms,
+    login_blocked,
+    make_session,
+    mentor_display_name,
+    note_login_failure,
+    normalize_lang,
+    record_acceptance,
+    render_mentor_chat,
+    render_terms,
+    render_welcome,
+    resolve_lang,
+    verify_session,
+)
 
 HOST = "127.0.0.1"
 PORT = int(os.getenv("ULTRON_GATEWAY_PORT", "8010") or "8010")
 RPM = int(os.getenv("ULTRON_GATEWAY_RPM", "30") or "30")
 MAX_QUESTION_CHARS = 2000
+
+_I18N_TERMS_MISSING = {
+    "de": "Nutzungsbedingungen nicht verfügbar",
+    "en": "Terms of use not available",
+}
 
 
 def _load_gateway_token() -> str:
@@ -58,6 +86,26 @@ def _load_gateway_token() -> str:
 
 
 GATEWAY_TOKEN = _load_gateway_token()
+
+
+def _cookie_value(headers, name: str) -> str:
+    raw = headers.get("Cookie") or ""
+    if not raw:
+        return ""
+    jar = SimpleCookie()
+    try:
+        jar.load(raw)
+    except Exception:
+        return ""
+    morsel = jar.get(name)
+    return morsel.value if morsel else ""
+
+
+def _session_user(headers) -> str | None:
+    value = _cookie_value(headers, SESSION_COOKIE)
+    if not value:
+        return None
+    return verify_session(value, GATEWAY_TOKEN)
 
 _rate_lock = threading.Lock()
 _rate_windows: dict[str, list[float]] = {}
@@ -99,14 +147,34 @@ def _live_context() -> str:
     return "\n".join(lines)
 
 
-def _system_prompt() -> str:
-    prompt = (
-        "Du bist Ultron, Operator- und SEO-Partner von Johannes im Projekt "
-        "'Master Sommelier'. Antworte knapp, sachlich und auf Deutsch. "
-        "Erst das Fazit, dann höchstens 3 kurze Punkte. Nenne keine Zahlen, die nicht "
-        "im Kontext stehen; wenn dir Daten fehlen, sag das in einem Satz. "
-        "Du wirst aus dem Swarm-Control-Center (Streamlit) oder von einem Mentor gefragt."
-    )
+def _system_prompt(lang: str = "de", mentor_name: str = "") -> str:
+    if lang == "en":
+        prompt = (
+            "You are Ultron, operator and thinking partner of Johannes in the project "
+            "'Master Sommelier'. Answer briefly, factually and in English. "
+            "Conclusion first, then at most 3 short points. Do not invent numbers or facts "
+            "that are not in the context; if data is missing, say so in one sentence. "
+            "You are being asked from the Swarm Control Center (Streamlit) or by a mentor."
+        )
+    else:
+        prompt = (
+            "Du bist Ultron, Operator- und SEO-Partner von Johannes im Projekt "
+            "'Master Sommelier'. Antworte knapp, sachlich und auf Deutsch. "
+            "Erst das Fazit, dann höchstens 3 kurze Punkte. Nenne keine Zahlen, die nicht "
+            "im Kontext stehen; wenn dir Daten fehlen, sag das in einem Satz. "
+            "Du wirst aus dem Swarm-Control-Center (Streamlit) oder von einem Mentor gefragt."
+        )
+    name = (mentor_name or "").strip()[:60]
+    if lang == "en":
+        prompt += (
+            f"\nYou are talking to your mentor: address them as 'Master {name}'."
+            if name else "\nYou are talking to your mentor: address them as 'Master'."
+        )
+    else:
+        prompt += (
+            f"\nDu sprichst mit deinem Mentor: Sprich ihn als 'Master {name}' an."
+            if name else "\nDu sprichst mit deinem Mentor: Sprich ihn als 'Master' an."
+        )
     briefing = BASE_DIR / "core" / "project_briefing.md"
     try:
         text = briefing.read_text(encoding="utf-8").strip()
@@ -166,9 +234,9 @@ def _log_chat(channel: str, question: str, answer: str, elapsed_ms: int, consult
         pass
 
 
-def ask_ultron(question: str, with_sommelier: bool = False) -> tuple[str, int, bool]:
+def ask_ultron(question: str, with_sommelier: bool = False, mentor_name: str = "", lang: str = "de") -> tuple[str, int, bool]:
     t0 = time.time()
-    system = _system_prompt()
+    system = _system_prompt(lang=lang or "de", mentor_name=mentor_name)
     consulted = False
     if with_sommelier:
         kb = _consult_sommelier(question)
@@ -232,6 +300,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -241,7 +311,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                    "application/json; charset=utf-8", extra)
 
-    def _authorized(self, query: dict) -> bool:
+    def _auth_identity(self, query: dict) -> tuple[str, str] | None:
         supplied = (self.headers.get("X-Ultron-Token") or "").strip()
         if not supplied:
             auth = self.headers.get("Authorization") or ""
@@ -249,25 +319,134 @@ class Handler(BaseHTTPRequestHandler):
                 supplied = auth[7:].strip()
         if not supplied:
             supplied = (query.get("token") or [""])[0]
-        return bool(supplied) and hmac.compare_digest(supplied, GATEWAY_TOKEN)
+        if supplied and hmac.compare_digest(supplied, GATEWAY_TOKEN):
+            return ("token", "")
+        user = _session_user(self.headers)
+        if user:
+            return ("mentor", user)
+        return None
+
+    def _session_cookie(self, value: str, max_age: int) -> str:
+        parts = [
+            f"{SESSION_COOKIE}={value}",
+            "Path=/",
+            "HttpOnly",
+            "SameSite=Strict",
+            f"Max-Age={max_age}",
+        ]
+        if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https":
+            parts.append("Secure")
+        return "; ".join(parts)
+
+    def _redirect(self, location: str, cookie: str | None = None):
+        extra = {"Location": location, "Cache-Control": "no-store"}
+        if cookie:
+            extra["Set-Cookie"] = cookie
+        self._send(303, b"", "text/plain; charset=utf-8", extra)
+
+    def _request_lang(self, explicit: str = "") -> str:
+        code = (explicit or "").strip().lower()[:2]
+        if code in ("de", "en"):
+            return code
+        cookie_val = _cookie_value(self.headers, LANG_COOKIE)
+        if cookie_val in ("de", "en"):
+            return cookie_val
+        return resolve_lang("", self.headers.get("Accept-Language", ""))
+
+    def _lang_cookie(self, lang: str) -> str:
+        return f"{LANG_COOKIE}={lang}; Path=/; Max-Age=31536000; SameSite=Lax"
 
     def do_GET(self):
-        path = self.path.split("?", 1)[0]
+        parsed = urlparse(self.path)
+        path = parsed.path
+        query = parse_qs(parsed.query)
+        explicit_lang = (query.get("lang") or [""])[0]
+        lang = self._request_lang(explicit_lang)
+        extra = {"Cache-Control": "no-store"}
+        if explicit_lang in ("de", "en"):
+            extra["Set-Cookie"] = self._lang_cookie(lang)
+        user = _session_user(self.headers)
         if path in ("/", "/index.html"):
+            error = (query.get("error") or [""])[0]
+            display_name = mentor_display_name(user) if user else ""
+            self._send(200, render_welcome(user, error, lang, display_name).encode("utf-8"),
+                       "text/html; charset=utf-8", extra)
+        elif path in ("/agb", "/terms"):
+            terms = load_terms(lang)
+            if not terms.get("available"):
+                self._json(503, {"detail": _I18N_TERMS_MISSING[lang]})
+                return
+            self._send(200, render_terms(terms, lang).encode("utf-8"), "text/html; charset=utf-8", extra)
+        elif path == "/mentor":
+            if not user:
+                self._redirect(f"/?error=login_required&lang={lang}")
+                return
+            display_name = mentor_display_name(user)
+            terms = load_terms(lang)
+            self._send(200, render_mentor_chat(user, lang, terms, display_name).encode("utf-8"),
+                       "text/html; charset=utf-8", extra)
+        elif path == "/chat":
             self._send(200, _PAGE.encode("utf-8"), "text/html; charset=utf-8")
         elif path == "/health":
             self._json(200, {"status": "ok", "service": "ultron-gateway", "rpm_limit": RPM})
         else:
             self._json(404, {"detail": "not found"})
 
+    def _handle_login(self):
+        ip = self.client_address[0]
+        try:
+            length = int(self.headers.get("Content-Length", "0") or "0")
+        except ValueError:
+            length = 0
+        if length <= 0 or length > 4096:
+            self._redirect("/?error=login")
+            return
+        try:
+            form = parse_qs(self.rfile.read(length).decode("utf-8"))
+        except Exception:
+            self._redirect("/?error=login")
+            return
+        lang = normalize_lang((form.get("lang") or [""])[0])
+        if login_blocked(ip):
+            self._redirect(f"/?error=rate&lang={lang}")
+            return
+        terms = load_terms(lang)
+        if not terms.get("available"):
+            self._redirect(f"/?error=terms&lang={lang}")
+            return
+        username = (form.get("username") or [""])[0].strip()
+        password = (form.get("password") or [""])[0]
+        accepted = (form.get("accept") or [""])[0] == "1"
+        if not accepted:
+            self._redirect(f"/?error=agb&lang={lang}")
+            return
+        user = mentor_authenticate(username, password)
+        if not user:
+            note_login_failure(ip)
+            self._redirect(f"/?error=login&lang={lang}")
+            return
+        clear_login_failures(ip)
+        record_acceptance(user, ip, self.headers.get("User-Agent", ""), terms)
+        session = make_session(user, GATEWAY_TOKEN)
+        self._redirect(f"/mentor?lang={lang}", self._session_cookie(session, SESSION_TTL_SECONDS))
+
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/mentor/login":
+            self._handle_login()
+            return
+        if parsed.path == "/mentor/logout":
+            lang = self._request_lang("")
+            self._redirect(f"/?lang={lang}", self._session_cookie("", 0))
+            return
         if parsed.path not in ("/ask", "/dialog"):
             self._json(404, {"detail": "not found"})
             return
-        if not self._authorized(parse_qs(parsed.query)):
+        identity = self._auth_identity(parse_qs(parsed.query))
+        if identity is None:
             self._json(401, {"detail": "Gateway-Token fehlt oder ungültig (Header X-Ultron-Token)"})
             return
+        auth_mode, mentor_user = identity
         with_sommelier = parsed.path == "/dialog"
         ip = self.client_address[0]
         allowed, retry_after = _check_rate(ip)
@@ -286,15 +465,24 @@ class Handler(BaseHTTPRequestHandler):
         try:
             data = json.loads(self.rfile.read(length).decode("utf-8"))
             question = str(data.get("question") or "").strip()[:MAX_QUESTION_CHARS]
+            req_lang = str(data.get("lang") or "").strip().lower()[:2]
         except Exception:
             self._json(400, {"detail": "invalid json"})
             return
         if not question:
             self._json(400, {"detail": "question fehlt"})
             return
+        mentor_name = ""
+        lang = "de"
+        if auth_mode == "mentor":
+            mentor_name = mentor_display_name(mentor_user)
+            lang = self._request_lang(req_lang)
         try:
-            answer, elapsed_ms, consulted = ask_ultron(question, with_sommelier=with_sommelier)
-            client = str(self.headers.get("X-Ultron-Client") or "gateway")[:60]
+            answer, elapsed_ms, consulted = ask_ultron(
+                question, with_sommelier=with_sommelier, mentor_name=mentor_name, lang=lang
+            )
+            default_client = f"mentor:{mentor_user}" if auth_mode == "mentor" else "gateway"
+            client = str(self.headers.get("X-Ultron-Client") or default_client)[:60]
             _log_chat("dialog" if with_sommelier else "ask", question, answer, elapsed_ms, consulted, client)
             self._json(200, {
                 "answer": answer,

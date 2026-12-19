@@ -43,3 +43,5 @@ logs/
 downloads/
 screenshots/
 config/gateway_token
+config/mentors.json
+config/mentor_invite.txt
