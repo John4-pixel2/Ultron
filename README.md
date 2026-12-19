@@ -57,6 +57,12 @@ This fork runs Ultron as **operator and voice** of the Master Sommelier project 
 - **QnA eval & tests**: `tests/golden_qna.json` holds golden questions (expected topics/facts + live keyword groups); `tests/test_context_gateway.py` covers map/topic limits, selection, cache, prompt order and eval scoring; `scripts/qna_eval.py --prompt-only` checks prompt coverage deterministically (also runs hourly in the root swarm cycle) and `--live` asks the running gateway (manual). Results go to `../logs/evals/qna_{prompt,live}_latest.json` and `qna_history.jsonl`; the dashboard shows scores and flags low coverage as simple OK approval proposals.
 - **Full operations runbook**: `../docs/ULTRON_OPERATOR.md`.
 
+### 👤 Author & Contact
+
+The **Master Sommelier × Ultron** operator/Mentor-Portal integration in this fork was created by **Johannes Schreiber** ([GitHub @John4-pixel2](https://github.com/John4-pixel2), [LinkedIn](https://www.linkedin.com/in/johannes-schreiber-23ba452bb/)).
+
+Want to work with the live system, collaborate, or give feedback? Reach out via GitHub or LinkedIn. The upstream Ultron base is [AbuZar-Ansarii/Ultron](https://github.com/AbuZar-Ansarii/Ultron) (MIT).
+
 ---
 
 ## 🚀 Quick Start

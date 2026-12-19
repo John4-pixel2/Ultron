@@ -10,4 +10,4 @@
 - `/ask` & `/dialog`: X-Ultron-Token (config/gateway_token oder ULTRON_GATEWAY_TOKEN) ODER Mentor-Session-Cookie; keine Tokens/Passwörter ausgeben.
 - Einladung: config/mentor_invite.txt (chmod 600, gitignored), nie committen/ausgeben.
 - Tailscale (Serve): https://macbook-air-von-johannes.tailac9062.ts.net/ → 127.0.0.1:8010; :8444 → 8501. Mentor braucht Tailscale + Login + Einladung.
-- AGB-Entwurf: Platzhalter [Vollname]/[Anschrift]/[E-Mail] vor Versand ersetzen.
+- AGB: Betreiber Johannes Schreiber (GitHub John4-pixel2, DE); kein Rechtsrat.
