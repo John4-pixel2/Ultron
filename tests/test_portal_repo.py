@@ -34,6 +34,16 @@ class PortalRepoTests(unittest.TestCase):
         self.assertIn("Universal Installment Agent", html_text)
         self.assertIn("not a submodule", html_text)
 
+    def test_terms_page_greets_mentor_in_de_and_en(self):
+        html_de = mentor_portal.render_terms(mentor_portal.load_terms("de"), "de")
+        self.assertIn("Hallo Master", html_de)
+        self.assertIn("willkommen im Projekt", html_de)
+        self.assertIn("Zurück zum Mentor-Portal", html_de)
+        html_en = mentor_portal.render_terms(mentor_portal.load_terms("en"), "en")
+        self.assertIn("Hello Master", html_en)
+        self.assertIn("welcome to the project", html_en)
+        self.assertIn("Back to the Mentor Portal", html_en)
+
 
 if __name__ == "__main__":
     unittest.main()

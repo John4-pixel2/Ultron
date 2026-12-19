@@ -447,6 +447,8 @@ _I18N = {
     "de": {
         "brand": "Master Sommelier × Ultron",
         "terms_short": "Nutzungsbedingungen",
+        "greeting_heading": "Hallo Master — willkommen im Projekt!",
+        "greeting_text": "Schön, dass du da bist. Dies ist dein Einblick in unser gemeinsames Projekt „Master Sommelier × Ultron“: ein strategisches KI-Betriebssystem, das wir mit deinen Fragen, Ideen und deinem Feedback weiterentwickeln. Die Nutzungsbedingungen findest du auf dieser Seite — zum Login und Mentor-Chat geht es über die Startseite.",
         "title_welcome": "Willkommen im Mentor-Portal",
         "lead": "Schön, dass du da bist. Hier bekommst du Einblick in unser strategisches KI-Betriebssystem — und kannst mit Fragen, Kritik und Ideen direkt an der Weiterentwicklung mitwirken.",
         "cards": [
@@ -592,6 +594,8 @@ _I18N = {
     "en": {
         "brand": "Master Sommelier × Ultron",
         "terms_short": "Terms of Use",
+        "greeting_heading": "Hello Master — welcome to the project!",
+        "greeting_text": "Great to have you here. This is your look inside our joint project “Master Sommelier × Ultron”: a strategic AI operating system that we will evolve together with your questions, ideas and feedback. The terms are on this page — head to the start page for login and mentor chat.",
         "title_welcome": "Welcome to the Mentor Portal",
         "lead": "Great to have you here. This gives you a look inside our strategic AI operating system — and a direct way to help shape it with your questions, critique and ideas.",
         "cards": [
@@ -843,6 +847,11 @@ def render_terms(terms: dict, lang: str = "de") -> str:
     shown = t["terms_shown"].format(meta=meta, lang=LANG_LABELS.get(lang, lang))
     body = f"""
 <div class="topnav"><span class="brand">{t["brand"]}</span><span>{_lang_switch(lang, "/agb")} &nbsp; <a href="/?lang={lang}">{t["terms_back"]}</a></span></div>
+<div class="panel" style="margin-bottom:18px">
+  <h2 style="margin-top:0">{html.escape(t["greeting_heading"])}</h2>
+  <p>{html.escape(t["greeting_text"])}</p>
+  <p class="hint"><a href="/?lang={lang}">{t["terms_back"]}</a></p>
+</div>
 <article class="terms">
 {terms.get("html") or f'<p>{html.escape(t["terms_missing"])}</p>'}
 <p class="hint" style="margin-top:22px">{shown} <code>{html.escape(terms.get('sha256', ''))}</code></p>
