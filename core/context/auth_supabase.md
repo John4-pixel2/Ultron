@@ -1,0 +1,5 @@
+[THEMA: Auth, Supabase & Sicherheit]
+- Auth: Master-Sommelier-API hat kein Demo-Login — Login nur mit SOMMELIER_ADMIN_PASSWORD aus .env (Ultron-Backends lesen das selbst); CORS ist eine Allowlist (CORS_ORIGINS). JWT signiert mit JWT_SECRET (.env). Keine Passwörter/Tokens ausgeben.
+- Supabase: nur Backup-Spiegel per Push (scripts/supabase_sync.py, service_role, stündlich im Swarm-Lauf): Freigaben + Mentor-Chats → agent_activities, Wissensbasis → knowledge_base. Einbahnstraße — Supabase hostet keinen Agenten, niemand liest von dort zurück; RLS gehärtet (anon ohne Rechte auf unseren Tabellen).
+- RLS auf allen public-Tabellen aktiv; policies auf authenticated + auth.uid() (agent_activities, feedback, analytics_events, interactions); knowledge_base mit auth.role()/Entwickler-Admin. Kein DDL aus Skripten (kein Management-Token) — Schema-Änderungen über Supabase-Dashboard-Agenten.
+- Secrets (.env, config/api_keys.json, config/gateway_token, config/mentors.json, config/mentor_invite.txt, freeapi.db, Logs) sind gitignored und werden nie ausgegeben oder committet.

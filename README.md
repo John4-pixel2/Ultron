@@ -51,6 +51,7 @@ This fork runs Ultron as **operator and voice** of the Master Sommelier project 
 - **Terms consent**: login requires accepting `../docs/MENTOR_NUTZUNGSBEDINGUNGEN.md` (DE, prevailing) or `../docs/MENTOR_TERMS_EN.md` (EN); each consent is logged to `../logs/mentor/agb_acceptances.jsonl` (UTC timestamp, user, language, version, SHA-256, file, IP, user-agent).
 - **Addressing & language**: mentors are greeted and addressed as **“Master <display_name>”** (fallback “Master”); mentor sessions answer in the mentor's language (DE/EN via `lang` in request body or cookie/`Accept-Language`).
 - **Invitation**: `config/mentor_invite.txt` (chmod 600, gitignored) holds URL, username and initial password — never commit or print; share password separately from the link.
+- **Layered context + caching**: `core/project_briefing.md` is a compact project map (<1,500 chars); details live in `core/context/*.md` (`mentor_portal`, `swarm_approvals`, `auth_supabase`, `llm_language`, `masterschool`). The gateway always injects the map and loads up to two topic files matched by keyword scoring; files are cached in-process by mtime/size, stable context precedes volatile live state (provider-prefix-cache friendly). The HUD loads map + all topics.
 - **Full operations runbook**: `../docs/ULTRON_OPERATOR.md`.
 
 ---

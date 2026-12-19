@@ -280,10 +280,22 @@ def _describe_limits(has_vision: bool, has_mic: bool) -> str:
 
 
 def _load_project_briefing() -> str:
+    parts: list[str] = []
     try:
-        return BRIEFING_PATH.read_text(encoding="utf-8").strip()
+        map_text = BRIEFING_PATH.read_text(encoding="utf-8").strip()
+        if map_text:
+            parts.append(map_text)
     except OSError:
-        return ""
+        pass
+    context_dir = BASE_DIR / "core" / "context"
+    try:
+        for path in sorted(context_dir.glob("*.md")):
+            text = path.read_text(encoding="utf-8").strip()
+            if text:
+                parts.append(text)
+    except OSError:
+        pass
+    return "\n\n".join(parts)
 
 
 # Always sent to the LLM: the operator role plus basic controls. Everything else

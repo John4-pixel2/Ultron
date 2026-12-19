@@ -126,11 +126,35 @@ def _check_rate(ip: str) -> tuple[bool, int]:
     return True, 0
 
 
+_text_cache_lock = threading.Lock()
+_text_cache: dict[str, tuple[int, int, str]] = {}
+
+
+def _read_text_cached(path: Path) -> str:
+    """Read a file, reusing the cached text while mtime/size are unchanged."""
+    try:
+        st = path.stat()
+    except OSError:
+        return ""
+    key = str(path)
+    with _text_cache_lock:
+        hit = _text_cache.get(key)
+        if hit and hit[0] == st.st_mtime_ns and hit[1] == st.st_size:
+            return hit[2]
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    with _text_cache_lock:
+        _text_cache[key] = (st.st_mtime_ns, st.st_size, text)
+    return text
+
+
 def _live_context() -> str:
     """Kurzfaktischer Projektstand (Freigaben, letzter Swarm-Lauf) für treffsicherere Antworten."""
     lines: list[str] = []
     try:
-        store = json.loads((BASE_DIR.parent / "data" / "swarm_approvals.json").read_text(encoding="utf-8"))
+        store = json.loads(_read_text_cached(BASE_DIR.parent / "data" / "swarm_approvals.json") or "{}")
         pending = [v for v in (store.get("items") or {}).values()
                    if isinstance(v, dict) and v.get("status") == "pending"]
         if pending:
@@ -139,7 +163,7 @@ def _live_context() -> str:
     except Exception:
         pass
     try:
-        latest = json.loads((BASE_DIR.parent / "logs" / "swarm" / "latest.json").read_text(encoding="utf-8"))
+        latest = json.loads(_read_text_cached(BASE_DIR.parent / "logs" / "swarm" / "latest.json") or "{}")
         if isinstance(latest, dict) and latest.get("status"):
             lines.append(f"Letzter Swarm-Lauf: {latest.get('status')} ({latest.get('started_at', '?')})")
     except Exception:
@@ -147,7 +171,50 @@ def _live_context() -> str:
     return "\n".join(lines)
 
 
-def _system_prompt(lang: str = "de", mentor_name: str = "") -> str:
+CONTEXT_DIR = BASE_DIR / "core" / "context"
+CONTEXT_MAP_CHARS = 1500
+CONTEXT_TOPIC_CHARS = 2000
+CONTEXT_MAX_TOPICS = 2
+_TOPIC_KEYWORDS = {
+    "mentor_portal": ("mentor", "portal", "tailscale", "gateway", "login", "agb", "terms", "cookie",
+                      "session", "master ", "ansprache", "einladung", "invite"),
+    "swarm_approvals": ("swarm", "approval", "freigabe", "approve", "reject", "confirm", "pending",
+                        "proposal", "vorschlag", "zyklus", "cycle", "hud"),
+    "auth_supabase": ("auth", "jwt", "cors", "passwort", "password", "supabase", "rls", "backup",
+                      "security", "sicherheit", "token", "admin"),
+    "llm_language": ("llm", "ollama", "freellm", "429", "cooldown", "tts", "stt", "whisper",
+                     "sprache", "voice", "stimme", "fallback", "modell", "language", "english", "russisch"),
+    "masterschool": ("masterschool", "lektion", "lesson", "sprint", "hermes", "crewai"),
+}
+
+
+def _select_context_topics(question: str) -> list[str]:
+    q = (question or "").lower()
+    if not q:
+        return []
+    scored: list[tuple[int, str]] = []
+    for name, keywords in _TOPIC_KEYWORDS.items():
+        score = sum(1 for kw in keywords if kw in q)
+        if score:
+            scored.append((score, name))
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    return [name for _, name in scored[:CONTEXT_MAX_TOPICS]]
+
+
+def _context_for_question(question: str) -> tuple[str, list[str]]:
+    parts: list[str] = []
+    map_text = _read_text_cached(BASE_DIR / "core" / "project_briefing.md").strip()
+    if map_text:
+        parts.append(map_text[:CONTEXT_MAP_CHARS])
+    topics = _select_context_topics(question)
+    for name in topics:
+        text = _read_text_cached(CONTEXT_DIR / f"{name}.md").strip()
+        if text:
+            parts.append(text[:CONTEXT_TOPIC_CHARS])
+    return "\n\n".join(parts), topics
+
+
+def _system_prompt(lang: str = "de", mentor_name: str = "", question: str = "") -> str:
     if lang == "en":
         prompt = (
             "You are Ultron, operator and thinking partner of Johannes in the project "
@@ -175,13 +242,9 @@ def _system_prompt(lang: str = "de", mentor_name: str = "") -> str:
             f"\nDu sprichst mit deinem Mentor: Sprich ihn als 'Master {name}' an."
             if name else "\nDu sprichst mit deinem Mentor: Sprich ihn als 'Master' an."
         )
-    briefing = BASE_DIR / "core" / "project_briefing.md"
-    try:
-        text = briefing.read_text(encoding="utf-8").strip()
-        if text:
-            prompt += "\n\nProjekt-Kontext:\n" + text[:1800]
-    except OSError:
-        pass
+    briefing, _topics = _context_for_question(question)
+    if briefing:
+        prompt += "\n\nProjekt-Kontext:\n" + briefing
     live = _live_context()
     if live:
         prompt += "\n\nAktueller Stand:\n" + live
@@ -236,7 +299,7 @@ def _log_chat(channel: str, question: str, answer: str, elapsed_ms: int, consult
 
 def ask_ultron(question: str, with_sommelier: bool = False, mentor_name: str = "", lang: str = "de") -> tuple[str, int, bool]:
     t0 = time.time()
-    system = _system_prompt(lang=lang or "de", mentor_name=mentor_name)
+    system = _system_prompt(lang=lang or "de", mentor_name=mentor_name, question=question)
     consulted = False
     if with_sommelier:
         kb = _consult_sommelier(question)
