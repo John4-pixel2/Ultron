@@ -34,6 +34,27 @@
 
 ---
 
+## 🍷 Master Sommelier Operator & Mentor-Portal Integration
+
+This fork runs Ultron as **operator and voice** of the Master Sommelier project (HUD `main.py`, local LLM pool + Ollama fallback, Whisper STT, EdgeTTS).
+
+- **Gateway + Mentor-Portal**: `gateway.py` + `mentor_portal.py` on `127.0.0.1:8010` (tailnet-only via `tailscale serve`).
+- **Routes**: `GET /` welcome page (DE/EN), `/agb` terms, `/mentor` mentor chat (signed HttpOnly session cookie, 12 h), `/chat` token chat, `/health`; `POST /mentor/login`, `/mentor/logout`, `/ask`, `/dialog`.
+- **Auth**: `/ask` + `/dialog` require `X-Ultron-Token` (file `config/gateway_token`, chmod 600, gitignored — or env `ULTRON_GATEWAY_TOKEN`) or a mentor session cookie. Login is throttled (8 failures / 10 min); gateway is limited to 30 RPM/IP.
+- **Mentor accounts**: `config/mentors.json` (PBKDF2-SHA256, chmod 600, gitignored):
+  ```bash
+  .venv/bin/python mentor_portal.py add <username> [--name "Display Name"]
+  .venv/bin/python mentor_portal.py name <username> "First Last"
+  .venv/bin/python mentor_portal.py passwd <username>
+  .venv/bin/python mentor_portal.py list
+  ```
+- **Terms consent**: login requires accepting `../docs/MENTOR_NUTZUNGSBEDINGUNGEN.md` (DE, prevailing) or `../docs/MENTOR_TERMS_EN.md` (EN); each consent is logged to `../logs/mentor/agb_acceptances.jsonl` (UTC timestamp, user, language, version, SHA-256, file, IP, user-agent).
+- **Addressing & language**: mentors are greeted and addressed as **“Master <display_name>”** (fallback “Master”); mentor sessions answer in the mentor's language (DE/EN via `lang` in request body or cookie/`Accept-Language`).
+- **Invitation**: `config/mentor_invite.txt` (chmod 600, gitignored) holds URL, username and initial password — never commit or print; share password separately from the link.
+- **Full operations runbook**: `../docs/ULTRON_OPERATOR.md`.
+
+---
+
 ## 🚀 Quick Start
 
 ### 1. Clone & Install
