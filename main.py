@@ -3230,8 +3230,12 @@ class JarvisLive:
         """Background task: voice alerts when metrics exceed thresholds."""
         while True:
             await asyncio.sleep(10)
+            # Alerts are only delivered while awake — skip the psutil/NVML/WMI
+            # probes entirely while sleeping in wake-word mode.
+            if not self._awake:
+                continue
             alert = await asyncio.to_thread(self._sys_monitor.check)
-            if not alert or not self.session or not self._awake:
+            if not alert or not self.session:
                 continue
             # Don't interrupt an active conversation
             with self._speaking_lock:

@@ -118,6 +118,30 @@ class PerformanceTests(unittest.TestCase):
         self.assertEqual(stt.transcribe(np.zeros(16, dtype=np.float32)), "hallo")
         self.assertFalse(stt._model.transcribe.call_args.kwargs["vad_filter"])
 
+    def test_ollama_keep_alive_is_bounded_and_configurable(self):
+        with mock.patch.object(llm_client, "_load_config", return_value={}), \
+                mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("ULTRON_LLM_KEEP_ALIVE", None)
+            self.assertEqual(llm_client._ollama_keep_alive(), llm_client._DEFAULT_KEEP_ALIVE)
+        with mock.patch.object(llm_client, "_load_config", return_value={"llm_keep_alive": "30m"}):
+            os.environ.pop("ULTRON_LLM_KEEP_ALIVE", None)
+            self.assertEqual(llm_client._ollama_keep_alive(), "30m")
+        with mock.patch.dict(os.environ, {"ULTRON_LLM_KEEP_ALIVE": "120"}):
+            self.assertEqual(llm_client._ollama_keep_alive(), 120)
+        self.assertNotEqual(llm_client._DEFAULT_KEEP_ALIVE, -1)
+
+    def test_system_monitor_probes_give_up_after_failure(self):
+        from actions import system_monitor as sm
+
+        with mock.patch.object(sm, "_pynvml_ok", None), \
+                mock.patch.object(sm, "_pynvml_h", None), \
+                mock.patch.object(sm, "_nvml_ok", False):
+            with mock.patch.dict(sys.modules, {"pynvml": None}):
+                self.assertEqual(sm._get_gpu_usage(), -1.0)
+            self.assertIs(sm._pynvml_ok, False)
+            with mock.patch.dict(sys.modules, {"pynvml": None}):
+                self.assertEqual(sm._get_gpu_usage(), -1.0)  # cached, no retry
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -17,6 +17,7 @@ Supports two backends — selected via  "llm_provider"  in config/api_keys.json:
         supports function/tool calls (e.g. Qwen2.5, Llama-3.1, Mistral).
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -62,6 +63,28 @@ def _load_config() -> dict:
         return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     except Exception:
         return {}
+
+
+# Ollama holds a model in RAM/VRAM for this long after its last request.
+# -1 (forever) pins memory and GPU even when Ultron sits idle for hours, so the
+# default lets an idle model unload while an active chat stays warm. Override
+# with env ULTRON_LLM_KEEP_ALIVE or config key "llm_keep_alive"
+# (duration like "30m", seconds as int, "0" to unload right away, -1 forever).
+_DEFAULT_KEEP_ALIVE = "15m"
+
+
+def _ollama_keep_alive():
+    """Return the Ollama `keep_alive` value for every request."""
+    raw = os.getenv("ULTRON_LLM_KEEP_ALIVE")
+    if raw is None:
+        raw = _load_config().get("llm_keep_alive", _DEFAULT_KEEP_ALIVE)
+    raw = str(raw).strip()
+    if not raw:
+        return _DEFAULT_KEEP_ALIVE
+    try:
+        return int(raw)
+    except ValueError:
+        return raw
 
 
 def ensure_ollama_running(timeout: int = 15) -> bool:
@@ -174,7 +197,7 @@ def warmup_model(system_prompt: str | None = None) -> bool:
         "model":      model,
         "messages":   messages,
         "stream":     False,
-        "keep_alive": -1,
+        "keep_alive": _ollama_keep_alive(),
         # num_gpu:99 → push ALL transformer layers to GPU (Ollama caps at available)
         # This is safe even without a GPU — Ollama silently ignores if n_gpu_layers=0
         "options":    {"num_predict": 1, "num_gpu": 99},
@@ -290,7 +313,7 @@ def call_llm(
         "model":      model,
         "messages":   messages,
         "stream":     False,
-        "keep_alive": -1,
+        "keep_alive": _ollama_keep_alive(),
         "options":    {"num_predict": 150, "num_gpu": 99},
     }
     if tools:
@@ -352,7 +375,7 @@ def call_llm_text(
         messages.append({"role": "system", "content": system})
     messages.append({"role": "user", "content": prompt})
 
-    payload = {"model": m, "messages": messages, "stream": False, "keep_alive": -1, "options": {"num_predict": 600}}
+    payload = {"model": m, "messages": messages, "stream": False, "keep_alive": _ollama_keep_alive(), "options": {"num_predict": 600}}
 
     try:
         resp = requests.post(endpoint, json=payload, timeout=timeout)
@@ -517,7 +540,7 @@ def call_llm_stream(
         "model":      model,
         "messages":   messages,
         "stream":     True,
-        "keep_alive": -1,
+        "keep_alive": _ollama_keep_alive(),
         # 150 tokens ≈ 100 words ≈ 3-4 sentences — enough for any voice reply.
         # num_gpu:99 pushes all layers to GPU; num_thread removed (Ollama auto-tunes).
         "options":    {"num_predict": 150, "num_gpu": 99},
@@ -746,7 +769,7 @@ def _call_unified_once(
             "model": m or "gemma4:31b-cloud",
             "messages": messages,
             "stream": False,
-            "keep_alive": -1,
+            "keep_alive": _ollama_keep_alive(),
             "options": {"num_predict": _MAX_OUTPUT_TOKENS},
         }
         if tools:

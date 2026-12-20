@@ -23,6 +23,14 @@ _CPU_STREAK = 3
 # ── NVML DLL cache (Windows: nvml.dll, Linux: libnvidia-ml.so.1) ─────────────
 _nvml_lib: object = None
 _nvml_ok:  object = None   # None=untested  True=works  False=unavailable
+# pynvml handle: nvmlInit() is not free, so initialise once and reuse. Give up
+# after one failure instead of retrying pyNVML every 10-second monitor tick.
+_pynvml_lib: object = None
+_pynvml_h:   object = None
+_pynvml_ok:  object = None   # None=untested  True=works  False=unavailable
+# Windows WMI connection for CPU temperature — one COM connection per process.
+_wmi_conn: object = None
+_wmi_ok:   object = None   # None=untested  True=works  False=unavailable
 
 
 def _nvml_gpu() -> float:
@@ -71,13 +79,19 @@ def _nvml_gpu() -> float:
 
 def _get_gpu_usage() -> float:
     # pynvml — subprocess-free, works everywhere if installed
-    try:
-        import pynvml  # type: ignore
-        pynvml.nvmlInit()
-        h = pynvml.nvmlDeviceGetHandleByIndex(0)
-        return float(pynvml.nvmlDeviceGetUtilizationRates(h).gpu)
-    except Exception:
-        pass
+    global _pynvml_lib, _pynvml_h, _pynvml_ok
+    if _pynvml_ok is not False:
+        try:
+            if _pynvml_h is None:
+                import pynvml  # type: ignore
+                pynvml.nvmlInit()
+                _pynvml_lib = pynvml
+                _pynvml_h = pynvml.nvmlDeviceGetHandleByIndex(0)
+                _pynvml_ok = True
+            return float(_pynvml_lib.nvmlDeviceGetUtilizationRates(_pynvml_h).gpu)
+        except Exception:
+            _pynvml_ok = False
+            _pynvml_h = None
 
     return _nvml_gpu()
 
@@ -96,16 +110,21 @@ def _get_cpu_temp() -> float:
     except Exception:
         pass
 
-    # Windows: wmi module (pure Python COM, zero subprocess)
-    if _OS == "Windows":
+    # Windows: wmi module (pure Python COM, zero subprocess) — reuse one COM
+    # connection and stop retrying if the namespace is unavailable here.
+    global _wmi_conn, _wmi_ok
+    if _OS == "Windows" and _wmi_ok is not False:
         try:
-            import wmi  # type: ignore
-            w = wmi.WMI(namespace="root/wmi")
-            tz = w.MSAcpi_ThermalZoneTemperature()
+            if _wmi_conn is None:
+                import wmi  # type: ignore
+                _wmi_conn = wmi.WMI(namespace="root/wmi")
+                _wmi_ok = True
+            tz = _wmi_conn.MSAcpi_ThermalZoneTemperature()
             if tz:
                 return (tz[0].CurrentTemperature / 10.0) - 273.15
         except Exception:
-            pass
+            _wmi_ok = False
+            _wmi_conn = None
 
     return -1.0
 
