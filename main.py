@@ -397,8 +397,15 @@ def _compact_decl(d: dict) -> dict:
 # Intent stems → tool names that must be present even when scoring ties.
 _INTENT_TOOL_HINTS = (
     (
-        ("prüf", "pruef", "check", "test", "fehler", "error", "debug", "repar", "fix"),
-        ("code_helper", "system_command"),
+        ("frag", "frage", "master", "sommelier", "projekt", "project", "qna",
+         "wissen", "doku", "mentor", "portal", "login", "passwort", "password",
+         "architektur", "entscheidung", "decision"),
+        ("sommelier_ask", "sommelier_swarm", "sommelier_backend_status"),
+    ),
+    (
+        ("prüf", "pruef", "check", "test", "tests", "pytest", "unittest",
+         "traceback", "fehler", "error", "debug", "repar", "fix", "qna"),
+        ("code_helper", "system_command", "sommelier_ask"),
     ),
     (
         ("seite", "page", "browser", "website", "url", "link", "klick", "click", "button", "formular"),
@@ -409,6 +416,22 @@ _INTENT_TOOL_HINTS = (
         ("git_sentinel", "system_command"),
     ),
 )
+
+_PROJECT_QUESTION_HINTS = (
+    "projekt", "project", "master sommelier", "sommelier", "mentor", "portal",
+    "login", "passwort", "password", "token", "swarm", "freigabe", "approval",
+    "dashboard", "supabase", "rls", "fastapi", "gateway", "backend", "ollama",
+    "freellm", "qna", "eval", "pytest", "unittest", "test", "tests", "code",
+    "datei", "file", "repo", "git", "branch", "commit", "deploy", "ultron",
+    "hud", "tool", "tools", "tailscale", "agb", "terms", "architektur",
+    "architecture", "docs", "doku", "modul", "module",
+)
+
+
+def _is_project_question(text: str) -> bool:
+    """True when the utterance is about the project and needs Master Sommelier."""
+    low = (text or "").lower()
+    return any(hint in low for hint in _PROJECT_QUESTION_HINTS)
 
 
 def _select_tool_declarations(user_text: str, declarations: list) -> list:
@@ -1430,6 +1453,41 @@ class JarvisLive:
 
             reply = res.get("content", "")
             tool_calls = res.get("tool_calls", [])
+
+            # Grounded fallback: if the model answered a project/QnA/testing
+            # question without calling a tool, force the Master Sommelier KB
+            # (single source of truth) instead of trusting model memory.
+            if not tool_calls and _is_project_question(text):
+                self.ui.write_log("SYS: Calling tool 'sommelier_ask'...")
+                kb = await loop.run_in_executor(
+                    None,
+                    lambda: self._execute_tool_sync(
+                        "sommelier_ask", {"question": text}, source=source
+                    ),
+                )
+                if self._interrupt_epoch != epoch:
+                    return
+                followup = await loop.run_in_executor(
+                    None,
+                    lambda: llm_client.call_unified(
+                        prompt_or_messages=(
+                            f"Boss question: {text}\n"
+                            f"Master Sommelier knowledge base answer: {kb}\n\n"
+                            f"Answer the Boss only from this knowledge base, in the Boss's "
+                            f"language and in Ultron's voice. If the knowledge base does "
+                            f"not contain the answer, say in one sentence that there is no "
+                            f"verified information. Never invent project details, systems, "
+                            f"locations or credentials."
+                        ),
+                        system=sys_prompt,
+                        provider=provider,
+                        model=model,
+                        timeout=30,
+                    ),
+                )
+                if self._interrupt_epoch != epoch:
+                    return
+                reply = followup.get("content", reply or str(kb))
 
             if tool_calls:
                 # ── Phase 1: Immediate Human-Like Conversational Acknowledgment ──

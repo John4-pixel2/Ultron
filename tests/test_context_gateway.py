@@ -107,6 +107,20 @@ class ContextGatewayTest(unittest.TestCase):
                 with gateway._text_cache_lock:
                     gateway._text_cache.pop(key, None)
 
+    def test_chat_page_has_command_legend(self):
+        page = gateway._PAGE
+        for needle in (
+            "Befehlslegende",
+            "Master Sommelier befragen",
+            "Hey Jarvis",
+            "sommelier_swarm",
+            "Coding-Modus",
+            "Protocol lockdown",
+            "/purge",
+            "Read-only Q&amp;A",
+        ):
+            self.assertIn(needle, page)
+
 
 class QnaEvalTest(unittest.TestCase):
     @classmethod
