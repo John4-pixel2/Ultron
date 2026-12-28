@@ -187,11 +187,11 @@ def sommelier_request(path_key: str, payload: dict | None = None,
 
 
 _POOL_FALLBACK_MODELS = [
-    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
     "openai/gpt-oss-20b",
     "gemini-2.5-flash",
     "openai-fast",
     "mistral-small-latest",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
 ]
 
 

@@ -279,11 +279,34 @@ def verify_session(value: str, token_secret: str) -> str | None:
 
 # ── terms & acceptances ─────────────────────────────────────────────────────
 
+_MD_URL_RE = re.compile(r"https?://[^\s<>\"']+")
+
+
+def _autolink_escaped(text: str) -> str:
+    def _repl(m):
+        raw = m.group(0)
+        trail = ""
+        while raw and raw[-1] in ".,;:!?)]}":
+            trail = raw[-1] + trail
+            raw = raw[:-1]
+        if len(raw) <= len("https://"):
+            return m.group(0)
+        return (f'<a href="{raw}" target="_blank" rel="noopener noreferrer">'
+                f'{raw}</a>{trail}')
+    return _MD_URL_RE.sub(_repl, text)
+
+
 def _markdown_inline(text: str) -> str:
     escaped = html.escape(text)
-    escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
-    escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
-    return escaped
+    out = []
+    for part in re.split(r"(`[^`]+`)", escaped):
+        if part.startswith("`") and part.endswith("`") and len(part) >= 2:
+            out.append(f"<code>{part[1:-1]}</code>")
+            continue
+        part = _autolink_escaped(part)
+        part = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", part)
+        out.append(part)
+    return "".join(out)
 
 
 def render_markdown(text: str) -> str:
@@ -1253,7 +1276,7 @@ def _mentor_chat_js(t: dict) -> str:
     js = """
 const log=document.getElementById('log'),f=document.getElementById('f'),q=document.getElementById('q'),sm=document.getElementById('sm');
 const T=__T__;
-function add(cls,txt){const d=document.createElement('div');d.className=cls;d.textContent=txt;log.appendChild(d);log.scrollTop=log.scrollHeight}
+function add(cls,txt){const d=document.createElement('div');d.className=cls;const s=String(txt||'');const re=/https?:\\/\\/[^\\s<>"']+/g;let last=0,m;while((m=re.exec(s))){if(m.index>last)d.appendChild(document.createTextNode(s.slice(last,m.index)));const a=document.createElement('a');a.href=m[0];a.target='_blank';a.rel='noopener noreferrer';a.textContent=m[0];d.appendChild(a);last=m.index+m[0].length}if(last<s.length)d.appendChild(document.createTextNode(s.slice(last)));log.appendChild(d);log.scrollTop=log.scrollHeight}
 f.addEventListener('submit',async e=>{e.preventDefault();
 const text=q.value.trim();if(!text)return;
 q.value='';add('me',T.you+text);add('meta',sm.checked?T.consulting:T.thinking);

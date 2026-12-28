@@ -5,6 +5,7 @@ import math
 import os
 import platform
 import random
+import re
 import subprocess
 import sys
 import threading
@@ -53,7 +54,7 @@ from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
     QMainWindow, QPushButton, QScrollArea, QSizePolicy, QSplitter,
     QGraphicsScene, QGraphicsView,
-    QStackedWidget, QTextEdit, QVBoxLayout, QWidget, QProgressBar,
+    QStackedWidget, QTextBrowser, QTextEdit, QVBoxLayout, QWidget, QProgressBar,
 )
 
 from core.command_legend import legend_qt_html
@@ -1119,12 +1120,28 @@ class MetricBar(QWidget):
 
         p.end()
 
-class LogWidget(QTextEdit):
+_URL_RE = re.compile(r"https?://[^\s<>\"']+")
+_URL_TRAIL = ".,;:!?)]}'\""
+
+
+def _url_spans(text: str) -> list[tuple[int, int]]:
+    spans: list[tuple[int, int]] = []
+    for m in _URL_RE.finditer(text or ""):
+        url = m.group(0).rstrip(_URL_TRAIL)
+        if len(url) > len("https://"):
+            spans.append((m.start(), m.start() + len(url)))
+    return spans
+
+
+class LogWidget(QTextBrowser):
     _sig = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setReadOnly(True)
+        self.setOpenLinks(True)
+        self.setOpenExternalLinks(True)
+        self._url_spans: list[tuple[int, int]] = []
         # Cap scrollback so an hours-long session can't grow the document
         # without bound — keeps memory flat and every insert cheap. Oldest
         # lines drop off the top automatically.
@@ -1176,6 +1193,7 @@ class LogWidget(QTextEdit):
         self._typing = True
         self._text   = self._queue.pop(0)
         self._pos    = 0
+        self._url_spans = _url_spans(self._text)
         tl = self._text.lower()
         _ai_pfx = f"{self._ai_name_lc}:"
         if   tl.startswith("you:"):                              self._tag = "you"
@@ -1199,9 +1217,10 @@ class LogWidget(QTextEdit):
                 shown += " … (gekürzt)"
             cur = self.textCursor()
             cur.movePosition(cur.MoveOperation.End)
+            self._insert_linked(cur, 0, len(shown), col)
             fmt = QTextCharFormat()
             fmt.setForeground(QBrush(col))
-            cur.insertText(shown + "\n", fmt)
+            cur.insertText("\n", fmt)
             self.setTextCursor(cur)
             self.ensureCursorVisible()
             self._pos = len(self._text)
@@ -1210,11 +1229,32 @@ class LogWidget(QTextEdit):
             return
         self._tmr.start(6)
 
+    def _insert_linked(self, cur, start: int, end: int, col) -> None:
+        spans = [sp for sp in self._url_spans if sp[0] < end and sp[1] > start]
+        pos = start
+        for s, e in spans:
+            a, b = max(s, start), min(e, end)
+            if a > pos:
+                fmt = QTextCharFormat()
+                fmt.setForeground(QBrush(col))
+                cur.insertText(self._text[pos:a], fmt)
+            fmt = QTextCharFormat()
+            fmt.setForeground(QBrush(qcol(C.PRI)))
+            fmt.setFontUnderline(True)
+            fmt.setAnchor(True)
+            fmt.setAnchorHref(self._text[s:e])
+            cur.insertText(self._text[a:b], fmt)
+            pos = b
+        if pos < end:
+            fmt = QTextCharFormat()
+            fmt.setForeground(QBrush(col))
+            cur.insertText(self._text[pos:end], fmt)
+
     def _step(self):
         if self._pos < len(self._text):
             ch  = self._text[self._pos]
             cur = self.textCursor()
-            fmt = cur.charFormat()
+            fmt = QTextCharFormat()
             col = {
                 "you":  qcol(C.WHITE),
                 "ai":   qcol(C.PRI),
@@ -1228,6 +1268,13 @@ class LogWidget(QTextEdit):
                 "sys":  qcol(C.TEXT_MED),
             }.get(self._tag, qcol(C.TEXT))
             fmt.setForeground(QBrush(col))
+            for s, e in self._url_spans:
+                if s <= self._pos < e:
+                    fmt.setForeground(QBrush(qcol(C.PRI)))
+                    fmt.setFontUnderline(True)
+                    fmt.setAnchor(True)
+                    fmt.setAnchorHref(self._text[s:e])
+                    break
             cur.movePosition(cur.MoveOperation.End)
             cur.insertText(ch, fmt)
             self.setTextCursor(cur)
@@ -1235,6 +1282,7 @@ class LogWidget(QTextEdit):
             self._pos += 1
         else:
             self._tmr.stop()
+            self._url_spans = []
             cur = self.textCursor()
             cur.movePosition(cur.MoveOperation.End)
             cur.insertText("\n")

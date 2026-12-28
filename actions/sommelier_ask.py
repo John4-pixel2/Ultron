@@ -17,17 +17,13 @@ def sommelier_ask(parameters: dict, player=None, **kwargs) -> str:
         return "Keine Frage angegeben."
     ok, text, source = sommelier_bridge.ask_sommelier(question)
     if ok:
-        return _log(f"{text} (Quelle: {source})", player)
+        if player:
+            try:
+                player.write_log(f"SYS: Master Sommelier geantwortet ({source}).")
+            except Exception:
+                pass
+        return f"{text} (Quelle: {source})"
     return f"Master Sommelier nicht erreichbar: {text}"
-
-
-def _log(text: str, player) -> str:
-    if player:
-        try:
-            player.write_log(f"Ultron: {text}")
-        except Exception:
-            pass
-    return text
 
 
 TOOL = {

@@ -390,7 +390,7 @@ const urlTok=new URLSearchParams(location.search).get('token');
 if(urlTok){sessionStorage.setItem('ultron_token',urlTok);history.replaceState(null,'',location.pathname);}
 tk.value=sessionStorage.getItem('ultron_token')||'';
 tk.addEventListener('change',()=>sessionStorage.setItem('ultron_token',tk.value.trim()));
-function add(cls,txt){const d=document.createElement('div');d.className=cls;d.textContent=txt;log.appendChild(d);log.scrollTop=log.scrollHeight}
+function add(cls,txt){const d=document.createElement('div');d.className=cls;const s=String(txt||'');const re=/https?:\\/\\/[^\\s<>"']+/g;let last=0,m;while((m=re.exec(s))){if(m.index>last)d.appendChild(document.createTextNode(s.slice(last,m.index)));const a=document.createElement('a');a.href=m[0];a.target='_blank';a.rel='noopener noreferrer';a.textContent=m[0];d.appendChild(a);last=m.index+m[0].length}if(last<s.length)d.appendChild(document.createTextNode(s.slice(last)));log.appendChild(d);log.scrollTop=log.scrollHeight}
 f.addEventListener('submit',async e=>{e.preventDefault();if(!tk.value.trim()){add('bot','Bitte Gateway-Token eingeben (liegt auf dem Mac in operator_ultron/config/gateway_token).');return;}
 const text=q.value.trim();if(!text)return;
 sessionStorage.setItem('ultron_token',tk.value.trim());

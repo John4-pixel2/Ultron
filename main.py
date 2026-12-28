@@ -370,9 +370,18 @@ def _load_project_briefing(user_text: str | None = None) -> str:
 # difference between a 2k-token request (fits Groq's 8k TPM free tier several
 # times a minute) and a 6k-token one that trips 413/429 on the second sentence.
 _CORE_TOOL_NAMES = {
-    "sommelier_ask", "sommelier_swarm", "web_search",
+    "sommelier_ask", "sommelier_swarm", "web_search", "quick_timer",
     "save_memory", "recall_memory", "undo", "system_status",
 }
+
+# Agent loop: max tool rounds per user request, and tools added to follow-up
+# calls so a multi-step task can continue (fix errors, inspect files, re-test).
+_MAX_AGENT_TOOL_ROUNDS = 6
+_LOOP_FOLLOWUP_TOOLS = (
+    "repo_bootstrap", "system_command", "code_helper", "file_controller",
+    "git_sentinel", "open_app", "browser_control", "web_search",
+    "sommelier_ask", "project_library", "dev_agent",
+)
 
 # German utterance stems → English words used in the tool descriptions.
 _DE_EN_HINTS = {
@@ -396,6 +405,10 @@ _DE_EN_HINTS = {
     "seite": "browser website page", "seiten": "browser website page",
     "website": "browser website page", "url": "browser website page",
     "link": "browser website page", "klick": "click button",
+    "bibliothek": "project library catalog", "katalog": "project library catalog",
+    "weinregal": "project library weinregal", "endpunkt": "endpoint url",
+    "endpunkte": "endpoint url", "skript": "script", "skripte": "script",
+    "pfad": "path file", "venv": "venv python",
     "button": "click button", "buttons": "click button",
     "formular": "fill form", "ausfüll": "fill form", "ausfuell": "fill form",
     "screenshot": "screenshot browser",
@@ -407,6 +420,9 @@ _DE_EN_HINTS = {
     "server": "server run command", "log": "logs command",
     "repar": "fix error", "fix": "fix error",
     "installier": "install deps", "abhängig": "deps", "abhaengig": "deps",
+    "repo": "clone repository bootstrap install", "klon": "clone repository",
+    "fork": "clone fork repository", "einrichten": "bootstrap setup install repository",
+    "bootstrapp": "bootstrap repository", "venv": "venv install repository",
 }
 
 
@@ -449,11 +465,22 @@ _INTENT_TOOL_HINTS = (
     ),
     (
         ("seite", "page", "browser", "website", "url", "link", "klick", "click", "button", "formular"),
-        ("browser_control", "computer_control"),
+        ("browser_control", "computer_control", "project_library"),
+    ),
+    (
+        ("bibliothek", "katalog", "weinregal", "endpunkt", "endpunkte", "endpoint", "endpoints",
+         "venv", "venvs", "skript", "skripte", "script", "scripts", "pfad", "pfade",
+         "wo liegt", "wo finde", "portal", "dashboard"),
+        ("project_library", "sommelier_ask", "browser_control"),
     ),
     (
         ("deploy", "release", "commit", "push", "git", "veröffentlich", "veroeffentlich"),
         ("git_sentinel", "system_command"),
+    ),
+    (
+        ("repo", "repository", "klon", "clone", "fork", "bootstrapp", "einrichten",
+         "setup", "installier", "venv"),
+        ("repo_bootstrap", "system_command", "code_helper", "git_sentinel", "file_controller"),
     ),
 )
 
@@ -461,7 +488,8 @@ _PROJECT_QUESTION_HINTS = (
     "projekt", "project", "master sommelier", "sommelier", "mentor", "portal",
     "login", "passwort", "password", "token", "swarm", "freigabe", "approval",
     "dashboard", "supabase", "rls", "fastapi", "gateway", "backend", "ollama",
-    "freellm", "qna", "eval", "pytest", "unittest", "test", "tests", "code",
+    "freellm", "qna", "eval", "pytest", "unittest", "testlauf", "testfälle",
+    "testfaelle", "test suite", "code",
     "datei", "file", "repo", "git", "branch", "commit", "deploy",
     "hud", "tool", "tools", "tailscale", "agb", "terms", "architektur",
     "architecture", "docs", "doku", "modul", "module",
@@ -916,6 +944,8 @@ class JarvisLive:
         self._proactive        = ProactiveEngine()
         self._last_user_speech = time.monotonic()  # updated on every user utterance
         self._session_log: list[str] = []          # conversation turns for end-of-session summary
+        self._dialogue_history: list[dict] = []    # last user/assistant turns sent as LLM context
+        self._timer_flow = None                    # deterministic timer flow, wired in run()
 
         self._enhanced_live = True  # proactive audio; auto-disabled if the server rejects it
         self._tuned_live    = True  # turn-taking / media / thinking knobs; same fallback
@@ -1025,6 +1055,31 @@ class JarvisLive:
                 print(f"[Ultron] Screen Mind-Reader fault: {ex}")
         threading.Thread(target=_execute_mind_reader, daemon=True).start()
 
+    def _all_tool_declarations(self) -> list:
+        decls = list(TOOL_DECLARATIONS)
+        if hasattr(self, "_action_registry"):
+            decls += self._action_registry.get_tool_declarations()
+        if hasattr(self, "_plugin_registry"):
+            decls += self._plugin_registry.get_tool_declarations()
+        return decls
+
+    def _ensure_loop_tools(self, tools_decl: list) -> list:
+        """Add the follow-up workspace tools for multi-step agent runs."""
+        have = {
+            (d.get("name") if isinstance(d, dict) else getattr(d, "name", ""))
+            for d in tools_decl
+        }
+        missing = [n for n in _LOOP_FOLLOWUP_TOOLS if n not in have]
+        if not missing:
+            return list(tools_decl)
+        all_decls = self._all_tool_declarations()
+        out = list(tools_decl)
+        for d in all_decls:
+            name = d.get("name") if isinstance(d, dict) else getattr(d, "name", "")
+            if name in missing:
+                out.append(_compact_decl(d))
+        return out
+
     def _build_full_system_prompt(self, user_text: str | None = None) -> tuple[str, list]:
         """
         Builds the unified system instruction containing:
@@ -1048,11 +1103,13 @@ class JarvisLive:
         sys_prompt = _load_system_prompt()
 
         now      = datetime.now()
+        now_local = datetime.now().astimezone()
         time_str = now.strftime("%A, %B %d, %Y — %I:%M %p")
         time_ctx = (
             f"[CURRENT DATE & TIME]\n"
             f"Right now it is: {time_str}\n"
-            f"Use this to calculate exact times for reminders.\n\n"
+            f"Local ISO time: {now_local.isoformat(timespec='seconds')}\n"
+            f"Use this to calculate exact times for reminders (quick_timer due_at = local ISO).\n\n"
         )
 
         _addr = (f"ADDRESS: Always address the user as 'Boss {_user_name}' or 'Boss' ('बॉस' in Hindi)."
@@ -1066,11 +1123,7 @@ class JarvisLive:
             f"{_addr}\n\n"
         )
 
-        _all_decls = list(TOOL_DECLARATIONS)
-        if hasattr(self, "_action_registry"):
-            _all_decls += self._action_registry.get_tool_declarations()
-        if hasattr(self, "_plugin_registry"):
-            _all_decls += self._plugin_registry.get_tool_declarations()
+        _all_decls = self._all_tool_declarations()
 
         _decls_for_call = (_select_tool_declarations(user_text, _all_decls)
                            if user_text else _all_decls)
@@ -1162,7 +1215,9 @@ class JarvisLive:
                             model=model,
                             timeout=30,
                         )
-                        reply = followup.get("content", reply or str(tool_res))
+                        reply = ((followup.get("content") or "").strip()
+                             or (reply or "").strip()
+                             or "Die Aktion lieferte keine verwertbare Antwort, Boss.")
                     finally:
                         self.ui.clear_active_task(success=True)
 
@@ -1502,6 +1557,21 @@ class JarvisLive:
                 f"Right away {name}, hold on a moment.",
             ])
 
+    def _dialogue_messages(self, final_user_content: str) -> list[dict]:
+        msgs = list(getattr(self, "_dialogue_history", []))[-12:]
+        msgs.append({"role": "user", "content": final_user_content})
+        return msgs
+
+    def _record_dialogue(self, user_text: str, assistant_text: str) -> None:
+        if not (assistant_text or "").strip():
+            return
+        hist = getattr(self, "_dialogue_history", None)
+        if hist is None:
+            hist = self._dialogue_history = []
+        hist.append({"role": "user", "content": str(user_text or "")[:500]})
+        hist.append({"role": "assistant", "content": str(assistant_text)[:500]})
+        del hist[:-12]
+
     async def _handle_unified_text_command(self, text: str, source: str = "hud",
                                            force_sommelier: bool = False):
         from core import llm_client
@@ -1524,6 +1594,38 @@ class JarvisLive:
             except Exception:
                 pass
         print(f"[Ultron] Processing command: '{text}' using {provider.upper()} ({model})...")
+
+        # Deterministic timer intents: no LLM, confirmation comes from timer state.
+        if not force_sommelier and getattr(self, "_timer_flow", None) is not None:
+            try:
+                timer_reply = self._timer_flow.handle(text)
+            except Exception as _tfe:
+                print(f"[Ultron] TimerFlow error: {_tfe}")
+                timer_reply = None
+            if timer_reply:
+                self._record_dialogue(text, timer_reply)
+                self.ui.write_log(f"{self._asst_name}: {timer_reply}")
+                if self._dashboard:
+                    try:
+                        asyncio.create_task(self._dashboard.broadcast({
+                            "type": "log",
+                            "speaker": "ultron",
+                            "text": timer_reply,
+                            "ts": datetime.now().isoformat(),
+                            "speak": True,
+                        }))
+                    except Exception:
+                        pass
+                self.ui.clear_active_task(success=True)
+                self.set_speaking(True)
+                try:
+                    await self._play_tts(timer_reply, on_level=self.ui.set_audio_level)
+                except Exception as _te:
+                    print(f"[Ultron] TTS error: {_te}")
+                finally:
+                    self.set_speaking(False)
+                    self.ui.set_state("ONLINE")
+                return
 
         # Build unified prompt & tool declarations (tools filtered to this utterance)
         sys_prompt, tools_decl = self._build_full_system_prompt(text)
@@ -1551,11 +1653,12 @@ class JarvisLive:
                     + "\nNutze sie, wenn passend; erfinde nichts hinzu. Wenn die Frage "
                       "darin nicht beantwortet wird, sage das klar statt zu spekulieren."
                 )
+        agent_run = None
         try:
             res = await loop.run_in_executor(
                 None,
                 lambda: llm_client.call_unified(
-                    prompt_or_messages=text,
+                    prompt_or_messages=self._dialogue_messages(text),
                     system=sys_prompt,
                     tools=tools_decl,
                     provider=provider,
@@ -1586,7 +1689,7 @@ class JarvisLive:
                 followup = await loop.run_in_executor(
                     None,
                     lambda: llm_client.call_unified(
-                        prompt_or_messages=(
+                        prompt_or_messages=self._dialogue_messages(
                             f"Boss question: {text}\n"
                             f"Master Sommelier knowledge base answer: {kb}\n\n"
                             f"Answer the Boss only from this knowledge base, in the Boss's "
@@ -1605,7 +1708,9 @@ class JarvisLive:
                 )
                 if self._interrupt_epoch != epoch:
                     return
-                reply = followup.get("content", reply or str(kb))
+                reply = ((followup.get("content") or "").strip()
+                         or (reply or "").strip()
+                         or "Dazu liegt keine verwertbare Antwort vor, Boss.")
 
             if tool_calls:
                 # ── Phase 1: Immediate Human-Like Conversational Acknowledgment ──
@@ -1645,62 +1750,162 @@ class JarvisLive:
                     if self._interrupt_epoch != epoch:
                         return
 
-                # ── Phase 2: Execute Tools & Synthesize Handover Result ──
+                # ── Phase 2: Agent loop (plan -> tools -> observations -> repeat) ──
+                from core.agent_memory import AgentRun, compact_observation
                 user_tag = (get_user_name() or "Abuzar").strip()
-                for tc in tool_calls:
-                    fn_name = tc.get("function", {}).get("name", "")
-                    fn_args = tc.get("function", {}).get("arguments", {})
-                    if isinstance(fn_args, str):
-                        try:
-                            fn_args = json.loads(fn_args)
-                        except Exception:
-                            fn_args = {}
-                    self.ui.write_log(f"SYS: Calling tool '{fn_name}'...")
-                    if self._dashboard:
-                        try:
-                            asyncio.create_task(self._dashboard.broadcast({
-                                "type": "sys",
-                                "text": f"EXECUTING DIRECTIVE: {fn_name.upper()}",
-                            }))
-                        except Exception:
-                            pass
-                    print(f"[Ultron] Executing tool: '{fn_name}' with args: {fn_args}")
-                    self.ui.set_active_task(fn_name, details=str(fn_args))
-                    tool_res = await loop.run_in_executor(
-                        None,
-                        lambda: self._execute_tool_sync(fn_name, fn_args, source=source)
-                    )
-                    if self._interrupt_epoch != epoch:
-                        return
-                    print(f"[Ultron] Tool '{fn_name}' output: {str(tool_res)[:100]}")
-                    # Keep HUD animation active! Update label during follow-up synthesis
-                    self.ui.set_active_task(fn_name, label="NEURAL SYNTHESIS // COMPILING DIRECTIVE REPORT", details=str(fn_args))
-                    followup = await loop.run_in_executor(
-                        None,
-                        lambda: llm_client.call_unified(
-                            prompt_or_messages=(
-                                f"User request: {text}\n"
-                                f"Tool '{fn_name}' execution result: {tool_res}\n\n"
-                                f"You already told the Boss ({user_tag}) you were working on it. "
-                                f"Now deliver the final completed result directly to them in natural, human conversational style like handing over what was requested (e.g. 'Hier ist es, {user_tag}...'). "
-                                f"Answer in the language the user actually used (German/English/Hindi/Russian). "
-                                f"Be concise: at most 6 short bullet points or 2 short paragraphs, max ~120 words. "
-                                f"Never paste the raw tool output or knowledge-base dump — summarize only what answers the question. "
-                                f"Be chillingly confident and authoritative as Ultron."
+                agent_run = AgentRun(text)
+                loop_tools = self._ensure_loop_tools(tools_decl)
+                observations: list[str] = []
+                round_no = 0
+                run_status = "done"
+                reply = (reply or "").strip()
+                pending_confirm = False
+
+                def _parse_calls(calls):
+                    parsed = []
+                    for tc in calls or []:
+                        fn = tc.get("function", {}) if isinstance(tc, dict) else {}
+                        name = fn.get("name", "")
+                        args = fn.get("arguments", {})
+                        if isinstance(args, str):
+                            try:
+                                args = json.loads(args)
+                            except Exception:
+                                args = {}
+                        if not isinstance(args, dict):
+                            args = {}
+                        parsed.append((name, args))
+                    return parsed
+
+                try:
+                    while tool_calls and round_no < _MAX_AGENT_TOOL_ROUNDS:
+                        round_no += 1
+                        agent_run.set_round(round_no)
+                        pending_confirm = False
+                        for fn_name, fn_args in _parse_calls(tool_calls):
+                            self.ui.write_log(f"SYS: Calling tool '{fn_name}'...")
+                            if self._dashboard:
+                                try:
+                                    asyncio.create_task(self._dashboard.broadcast({
+                                        "type": "sys",
+                                        "text": f"EXECUTING DIRECTIVE: {fn_name.upper()}",
+                                    }))
+                                except Exception:
+                                    pass
+                            print(f"[Ultron] Executing tool: '{fn_name}' with args: {fn_args}")
+                            self.ui.set_active_task(fn_name, details=str(fn_args))
+                            tool_res = await loop.run_in_executor(
+                                None,
+                                lambda: self._execute_tool_sync(fn_name, fn_args, source=source)
+                            )
+                            if self._interrupt_epoch != epoch:
+                                agent_run.finish("cancelled", "")
+                                return
+                            print(f"[Ultron] Tool '{fn_name}' output: {str(tool_res)[:100]}")
+                            agent_run.add_step(fn_name, fn_args, tool_res)
+                            observations.append(
+                                f"[Runde {round_no}] {fn_name}: {compact_observation(fn_name, tool_res)}"
+                            )
+                            self.ui.set_active_task(
+                                fn_name,
+                                label="NEURAL SYNTHESIS // COMPILING DIRECTIVE REPORT",
+                                details=str(fn_args),
+                            )
+                            if "[CONFIRMATION_PENDING]" in str(tool_res):
+                                pending_confirm = True
+                                break
+
+                        if pending_confirm:
+                            run_status = "awaiting_confirmation"
+                            followup = await loop.run_in_executor(
+                                None,
+                                lambda: llm_client.call_unified(
+                                    prompt_or_messages=self._dialogue_messages(
+                                        f"User request: {text}\n"
+                                        f"Tool result: {observations[-1]}\n\n"
+                                        f"A tool is parked behind the on-screen confirmation gate, nothing was executed yet. "
+                                        f"Tell the Boss in one short sentence in their language to confirm or cancel it on the HUD. Do not claim it is done."
+                                    ),
+                                    system=sys_prompt,
+                                    provider=provider,
+                                    model=model,
+                                    timeout=30,
+                                ),
+                            )
+                            if self._interrupt_epoch != epoch:
+                                agent_run.finish("cancelled", "")
+                                return
+                            reply = ((followup.get("content") or "").strip()
+                                     or "Eine Bestätigung wartet auf dem HUD, Boss.")
+                            tool_calls = []
+                            break
+
+                        obs_block = "\n".join(observations[-8:])
+                        state_txt = agent_run.summary()
+                        followup = await loop.run_in_executor(
+                            None,
+                            lambda: llm_client.call_unified(
+                                prompt_or_messages=self._dialogue_messages(
+                                    f"User request: {text}\n"
+                                    f"Agent run state:\n{state_txt}\n"
+                                    f"Latest tool observations:\n{obs_block}\n\n"
+                                    f"You already told the Boss ({user_tag}) you were working on it. "
+                                    f"If a concrete step is still missing (fix an error, verify state), call the next tool now. "
+                                    f"If the observations already answer or complete the request, finish: deliver the final result in the Boss's language, "
+                                    f"concise (max 6 short bullet points or 2 paragraphs, ~120 words), real results only, never paste raw output, never invent success."
+                                ),
+                                system=sys_prompt,
+                                tools=loop_tools,
+                                provider=provider,
+                                model=model,
+                                timeout=30,
                             ),
-                            system=sys_prompt,
-                            provider=provider,
-                            model=model,
-                            timeout=30,
                         )
-                    )
-                    if self._interrupt_epoch != epoch:
-                        return
-                    reply = followup.get("content", reply or str(tool_res))
+                        if self._interrupt_epoch != epoch:
+                            agent_run.finish("cancelled", "")
+                            return
+                        next_content = (followup.get("content") or "").strip()
+                        next_calls = followup.get("tool_calls") or []
+                        if next_calls:
+                            tool_calls = next_calls
+                            if next_content:
+                                reply = next_content
+                            continue
+                        reply = next_content or reply or "Die Aktion lieferte keine verwertbare Antwort, Boss."
+                        tool_calls = []
+                        break
+                    else:
+                        if tool_calls and round_no >= _MAX_AGENT_TOOL_ROUNDS:
+                            run_status = "max_rounds"
+                            followup = await loop.run_in_executor(
+                                None,
+                                lambda: llm_client.call_unified(
+                                    prompt_or_messages=self._dialogue_messages(
+                                        f"User request: {text}\n"
+                                        f"Agent run state:\n{agent_run.summary()}\n\n"
+                                        f"Stop calling tools now. Report honestly in the Boss's language what was done and what remains open."
+                                    ),
+                                    system=sys_prompt,
+                                    provider=provider,
+                                    model=model,
+                                    timeout=30,
+                                ),
+                            )
+                            if self._interrupt_epoch != epoch:
+                                agent_run.finish("cancelled", "")
+                                return
+                            reply = ((followup.get("content") or "").strip()
+                                     or f"Nach {_MAX_AGENT_TOOL_ROUNDS} Tool-Runden ist die Aufgabe noch nicht abgeschlossen, Boss.")
+                    agent_run.finish(run_status, reply)
+                except Exception:
+                    if agent_run.data.get("status") == "running":
+                        agent_run.finish("failed", "")
+                    raise
 
             if self._interrupt_epoch != epoch:
                 return
             if reply:
+                self._record_dialogue(text, reply)
                 self.ui.write_log(f"{self._asst_name}: {reply}")
                 print(f"[Ultron] Ultron response: '{reply}'")
                 if self._dashboard:
@@ -1730,6 +1935,12 @@ class JarvisLive:
                 self.ui.set_state("ONLINE")
 
         except Exception as e:
+            if agent_run is not None:
+                try:
+                    if agent_run.data.get("status") == "running":
+                        agent_run.finish("failed", str(e))
+                except Exception:
+                    pass
             print(f"[Ultron] Command execution error: {e}")
             self.ui.write_log(f"ERR: {provider.upper()} error: {e}")
             if self._dashboard:
@@ -2376,6 +2587,9 @@ class JarvisLive:
 
     async def _play_tts(self, text: str, *, on_level=None) -> None:
         from core.tts import create_tts_player
+        spoken = re.sub(r"https?://\S+", "", str(text or "")).strip()
+        if spoken:
+            text = spoken
         player = create_tts_player({"tts_engine": "edgetts"})
         with self._active_tts_lock:
             self._active_tts_player = player
@@ -3677,6 +3891,19 @@ class JarvisLive:
             log  = self.ui.write_log,
         )
         set_trim_notifier(self.ui.write_log)
+
+        # Deterministic timer flow (no LLM): persistent state + spoken alerts.
+        try:
+            from core.timer_flow import TimerFlow
+            from core.timer_manager import get_timer_manager
+            _tm = get_timer_manager()
+            _tm.set_callbacks(
+                speak=self.speak,
+                log=lambda msg: self.ui.write_log(f"{self._asst_name}: {msg}"),
+            )
+            self._timer_flow = TimerFlow(_tm)
+        except Exception as _tfe:
+            print(f"[Timer] Wiring failed: {_tfe}")
 
         # Tell the device picker the exact rates the streams open at, from the
         # constants that actually open them — so it can never list a device that

@@ -93,18 +93,21 @@ _READONLY_ACTIONS: dict[str, frozenset[str]] = {
     "desktop_control": frozenset({"wallpaper", "wallpaper_url", "current_wallpaper", "list", "stats"}),
     "meeting_scribe": frozenset({"status", "list", "stop"}),
     "iot_overlord": frozenset({"discover", "scan", "status"}),
+    # search/list/locate are read-only; open only launches a cataloged http(s) URL natively.
+    "project_library": frozenset({"search", "list", "locate", "open"}),
 }
 
 # Tools that always need a human confirmation regardless of parameters.
 _ALWAYS_CONFIRM = frozenset({
     "system_command", "self_evolution", "dev_agent", "send_message",
-    "game_updater", "sommelier_swarm", "shutdown_jarvis",
+    "game_updater", "sommelier_swarm", "shutdown_jarvis", "repo_bootstrap",
 })
 
 _CONFIRM_META: dict[str, tuple[str, str]] = {
     "system_command": ("Run shell command?", "Executes a command on this computer."),
     "self_evolution": ("Install generated code?", "Writes a new action/plugin and hot-loads it into Ultron."),
     "dev_agent": ("Build project and run commands?", "Writes files, installs dependencies and runs a project."),
+    "repo_bootstrap": ("Set up repository?", "Clones or opens a repo, installs dependencies, runs tests and may start the app."),
     "send_message": ("Send external message?", "Sends a message through the selected platform."),
     "game_updater": ("Update or install game?", "Downloads/installs game files and may run system changes."),
     "sommelier_swarm": ("Send command to Sommelier swarm?", "The Master Sommelier backend may execute a swarm/agent command."),

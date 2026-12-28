@@ -652,6 +652,30 @@ def _format_tools_for_openai(raw_tools: list) -> list:
     return formatted
 
 
+_THINK_BLOCK_RE = re.compile(
+    r"<(think|thinking|reasoning|analysis)\b[^>]*>.*?</\1>",
+    re.IGNORECASE | re.DOTALL,
+)
+_THINK_OPEN_RE = re.compile(
+    r"<(think|thinking|reasoning|analysis)\b[^>]*>.*\Z",
+    re.IGNORECASE | re.DOTALL,
+)
+_THINK_STRAY_RE = re.compile(
+    r"</?(think|thinking|reasoning|analysis)\b[^>]*>", re.IGNORECASE
+)
+
+
+def sanitize_llm_content(text: str | None) -> str:
+    """Remove internal reasoning blocks that reasoning models leak into content."""
+    out = str(text or "")
+    if not out:
+        return ""
+    out = _THINK_BLOCK_RE.sub("", out)
+    out = _THINK_OPEN_RE.sub("", out)
+    out = _THINK_STRAY_RE.sub("", out)
+    return out.strip()
+
+
 def _call_unified_once(
     prompt_or_messages,
     system: str | None = None,
@@ -724,7 +748,7 @@ def _call_unified_once(
                     cand = resp.json().get("candidates", [{}])[0]
                     parts = cand.get("content", {}).get("parts", [{}])
                     text_out = "".join(p.get("text", "") for p in parts)
-                    return {"content": text_out.strip(), "tool_calls": []}
+                    return {"content": sanitize_llm_content(text_out), "tool_calls": []}
                 else:
                     last_err = resp.text
             except Exception as e:
@@ -757,7 +781,7 @@ def _call_unified_once(
             data = resp.json()
             blocks = data.get("content", [])
             text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
-            return {"content": text.strip(), "tool_calls": []}
+            return {"content": sanitize_llm_content(text), "tool_calls": []}
         except Exception as e:
             print(f"[LLM] Claude call failed: {e}")
             raise
@@ -802,7 +826,7 @@ def _call_unified_once(
                     }
                 })
             return {
-                "content": (msg.get("content") or "").strip(),
+                "content": sanitize_llm_content(msg.get("content")),
                 "tool_calls": tc_list,
             }
         except Exception as e:
@@ -891,11 +915,11 @@ def _call_unified_once(
 # (fails over across every healthy model), then verified single models. Invalid
 # keys, unpaid providers and dead models were cleaned out of the pool DB.
 _POOL_FALLBACK_MODELS = [
-    # OpenRouter free route through the pool: separate rate-limit bucket from
-    # Groq's shared 8k TPM, so one Groq 413/429 doesn't starve the next route.
-    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    # Pool auto-router first (non-reasoning models), then verified single models.
+    # Reasoning models last: they leak chain-of-thought even after sanitizing.
     "auto",
     "openai/gpt-oss-120b",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
 ]
 
 # Last model that actually answered — tried first on the next call.

@@ -59,10 +59,9 @@ class PayloadBudgetTests(unittest.TestCase):
         self.assertFalse(main._is_whisper_hallucination("Thank you"))
 
     def test_pool_fallbacks_start_with_openrouter_bucket(self):
-        self.assertEqual(
-            llm_client._POOL_FALLBACK_MODELS[0],
-            "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-        )
+        self.assertEqual(llm_client._POOL_FALLBACK_MODELS[0], "auto")
+        reasoning = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+        self.assertEqual(llm_client._POOL_FALLBACK_MODELS[-1], reasoning)
 
 
 if __name__ == "__main__":

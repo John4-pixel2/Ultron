@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-28",
+  "project_root": "/Users/johannesschreiber/PycharmProjects/PythonProject10",
+  "entries": [
+    {
+      "id": "mentor-portal",
+      "name": "Mentor-Portal & Operator-Chat (Gateway)",
+      "kind": "web",
+      "status": "active",
+      "description": "Mentor-Willkommensseite, Mentor-Chat und Token-Chatseite mit Befehlslegende; Gateway auf Port 8010 (lokal und Tailscale Serve).",
+      "keywords": ["mentor", "portal", "gateway", "chat", "operator", "agb", "feedback", "login", "tailscale", "8010"],
+      "url": "http://127.0.0.1:8010/",
+      "urls": {
+        "local": "http://127.0.0.1:8010/",
+        "chat": "http://127.0.0.1:8010/chat",
+        "mentor": "http://127.0.0.1:8010/mentor",
+        "health": "http://127.0.0.1:8010/health",
+        "tailscale": "https://macbook-air-von-johannes.tailac9062.ts.net/",
+        "tailscale_chat": "https://macbook-air-von-johannes.tailac9062.ts.net/chat"
+      },
+      "scripts": ["operator_ultron/gateway.py", "operator_ultron/mentor_portal.py"],
+      "venv": "operator_ultron/.venv",
+      "start": "cd operator_ultron && nohup .venv/bin/python gateway.py > /tmp/ultron_gateway.log 2>&1 &",
+      "log": "/tmp/ultron_gateway.log"
+    },
+    {
+      "id": "swarm-dashboard",
+      "name": "Swarm Control Center (Dashboard)",
+      "kind": "web",
+      "status": "active",
+      "description": "Read-only Überblick, Freigaben, Advisor und Sommelier-Chat; Streamlit auf Port 8501 (im Tailnet :8444).",
+      "keywords": ["dashboard", "swarm", "control", "center", "freigaben", "approvals", "advisor", "sommelier", "streamlit", "8501"],
+      "url": "http://127.0.0.1:8501",
+      "urls": {
+        "local": "http://127.0.0.1:8501",
+        "tailscale": "https://macbook-air-von-johannes.tailac9062.ts.net:8444/"
+      },
+      "scripts": ["scripts/swarm_dashboard.py"],
+      "venv": "venv_ai_core",
+      "start": "venv_ai_core/bin/streamlit run scripts/swarm_dashboard.py --server.address 127.0.0.1 --server.port 8501 --server.headless true --browser.gatherUsageStats false",
+      "log": "logs/swarm/dashboard.log"
+    },
+    {
+      "id": "master-sommelier-api",
+      "name": "Master Sommelier FastAPI",
+      "kind": "web",
+      "status": "active",
+      "description": "FastAPI-Backend des Master Sommelier auf Port 8000 (/ask, /dialog, /health).",
+      "keywords": ["api", "fastapi", "backend", "sommelier", "master", "8000", "ask", "dialog", "health"],
+      "url": "http://127.0.0.1:8000",
+      "urls": {
+        "local": "http://127.0.0.1:8000",
+        "health": "http://127.0.0.1:8000/health"
+      },
+      "scripts": ["src/api/master_sommelier_api.py", "src/api/main.py"],
+      "venv": "venv_ai_core",
+      "notes": "Startbefehl siehe docs/ULTRON_OPERATOR.md (Port 8000, Log /tmp/sommelier_api.log)."
+    },
+    {
+      "id": "freellm-proxy",
+      "name": "FreeLLM-Proxy",
+      "kind": "service",
+      "status": "active",
+      "description": "Lokaler OpenAI-kompatibler FreeLLM-Proxy auf Port 3001 (token-freier Stack); Health unter /api/ping.",
+      "keywords": ["freellm", "llm", "proxy", "3001", "openai", "api", "health", "ping"],
+      "url": "http://127.0.0.1:3001",
+      "urls": {
+        "local": "http://127.0.0.1:3001",
+        "health": "http://127.0.0.1:3001/api/ping"
+      },
+      "scripts": ["freellmapi/"]
+    },
+    {
+      "id": "ultron-hud",
+      "name": "Ultron HUD",
+      "kind": "desktop",
+      "status": "active",
+      "description": "Ultron-Operator-HUD (Voice, Tools, Freigaben) auf dem Mac; Neustart über restart.sh, Log /tmp/ultron.log.",
+      "keywords": ["ultron", "hud", "operator", "voice", "tools", "restart", "jarvis", "main"],
+      "scripts": ["operator_ultron/main.py", "operator_ultron/ui.py", "operator_ultron/restart.sh"],
+      "venv": "operator_ultron/.venv",
+      "start": "cd operator_ultron && ./restart.sh",
+      "log": "/tmp/ultron.log"
+    },
+    {
+      "id": "weinregal",
+      "name": "Weinregal (Sommelier-Daten)",
+      "kind": "data",
+      "status": "data",
+      "description": "Kuratiertes Weinregal als JSON-Datensätze (Features, Orchestrator-Integration, Evolution); aktuell keine eigene Web-Seite und keine DB (siehe project_status_check.md).",
+      "keywords": ["weinregal", "regal", "wine", "sommelier", "daten", "json", "features", "orchestrator", "evolution"],
+      "scripts": [
+        ".sommelier_weinregal/features.json",
+        ".sommelier_weinregal/orchestrator_integration.json",
+        ".sommelier_weinregal/sommelier_evolution.json",
+        "scripts/project_inventory.py",
+        "KNOWLEDGE_REGAL.md"
+      ]
+    },
+    {
+      "id": "legacy-banking",
+      "name": "Banking / Hall of Agents (Legacy-Dashboard)",
+      "kind": "web",
+      "status": "legacy",
+      "description": "Älteres Banking-/Agenten-Dashboard (Streamlit, Port 8502 laut Projektwissen; nicht automatisch aktiv).",
+      "keywords": ["banking", "hall", "agents", "legacy", "8502", "dashboard"],
+      "url": "http://127.0.0.1:8502",
+      "urls": {"local": "http://127.0.0.1:8502"},
+      "scripts": ["pages/ai_agents.py"],
+      "venv": "venv_ai_core"
+    },
+    {
+      "id": "legacy-harvester",
+      "name": "Harvester Dashboard (Legacy)",
+      "kind": "web",
+      "status": "legacy",
+      "description": "Harvester-Dateiintelligenz (Streamlit, Port 8503 laut Projektwissen; nicht aktiv).",
+      "keywords": ["harvester", "dashboard", "legacy", "8503", "wissen"],
+      "url": "http://127.0.0.1:8503",
+      "urls": {"local": "http://127.0.0.1:8503"},
+      "scripts": ["pages/harvester_dashboard.py"],
+      "venv": "venv_ai_core"
+    },
+    {
+      "id": "legacy-research-lab",
+      "name": "AI Research Lab Dashboard (Legacy)",
+      "kind": "web",
+      "status": "legacy",
+      "description": "Experiment-/Lab-Übersicht (Streamlit, Port 8504 laut Projektwissen; nicht aktiv).",
+      "keywords": ["research", "lab", "dashboard", "legacy", "8504", "experiment"],
+      "url": "http://127.0.0.1:8504",
+      "urls": {"local": "http://127.0.0.1:8504"},
+      "scripts": ["research_lab/dashboard.py"],
+      "venv": "venv_ai_core"
+    },
+    {
+      "id": "project-knowledge",
+      "name": "Projektwissen & Sommelier-Kontext",
+      "kind": "doc",
+      "status": "active",
+      "description": "Kuratierte Projektkarte, Swarm-Kontext und Ultron-Briefing/Themendateien als Faktenquelle.",
+      "keywords": ["wissen", "knowledge", "doku", "docs", "briefing", "kontext", "projektkarte", "sommelier"],
+      "scripts": [
+        "docs/PROJECT_KNOWLEDGE.md",
+        "swarm/project_knowledge.py",
+        "swarm/sommelier_chat.py",
+        "operator_ultron/core/project_briefing.md",
+        "operator_ultron/core/context/",
+        "operator_ultron/core/prompt.txt"
+      ]
+    },
+    {
+      "id": "qna-eval",
+      "name": "QnA-Eval & Ultron-Tests",
+      "kind": "script",
+      "status": "active",
+      "description": "Deterministischer QnA-Coverage-Check und Ultron-Testsuite.",
+      "keywords": ["qna", "eval", "tests", "pytest", "unittest", "coverage", "prüfung", "test"],
+      "scripts": ["operator_ultron/scripts/qna_eval.py", "operator_ultron/tests/"],
+      "venv": "operator_ultron/.venv",
+      "start": "cd operator_ultron && .venv/bin/python scripts/qna_eval.py --prompt-only"
+    },
+    {
+      "id": "swarm-cycle",
+      "name": "Swarm-Zyklus & Freigaben",
+      "kind": "script",
+      "status": "active",
+      "description": "Stündlicher Self-Improving-Swarm-Lauf (launchd), Freigabe-Queue data/swarm_approvals.json, Logs logs/swarm/.",
+      "keywords": ["swarm", "cycle", "freigabe", "approval", "orchestrator", "launchd", "agenten", "zyklus"],
+      "scripts": [
+        "scripts/run_swarm_cycle.py",
+        "swarm/orchestrator.py",
+        "data/swarm_approvals.json",
+        "deploy/launchd/com.sommelier.swarm.plist"
+      ],
+      "venv": "venv_ai_core",
+      "start": "venv_ai_core/bin/python scripts/run_swarm_cycle.py"
+    },
+    {
+      "id": "github-repos",
+      "name": "GitHub-Repositories",
+      "kind": "link",
+      "status": "active",
+      "description": "Projekt-Repo (privat, origin) und Ultron-Fork (öffentlich).",
+      "keywords": ["github", "repo", "git", "repository", "origin", "ultron", "fork", "remote"],
+      "url": "https://github.com/John4-pixel2/master-sommelier-hybrid",
+      "urls": {
+        "project": "https://github.com/John4-pixel2/master-sommelier-hybrid",
+        "ultron": "https://github.com/John4-pixel2/Ultron"
+      }
+    }
+  ]
+}
