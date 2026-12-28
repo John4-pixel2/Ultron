@@ -7,6 +7,8 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 from datetime import datetime, timezone
 import json
 import os
@@ -15,11 +17,9 @@ import sqlite3
 import time
 from typing import Any, Optional
 
-try:
-    import pyperclip
-    _PYPERCLIP = True
-except ImportError:
-    _PYPERCLIP = False
+_PYPERCLIP = module_available('pyperclip')
+if _PYPERCLIP:
+    pyperclip = lazy_module('pyperclip')
 
 _BASE_DIR = Path(__file__).resolve().parent.parent
 _DB_PATH = _BASE_DIR / "memory" / "workspace_recall.db"

@@ -15,17 +15,15 @@ import re
 import time
 from typing import Any, Optional
 
-try:
-    import requests
-    _REQUESTS = True
-except ImportError:
-    _REQUESTS = False
+from core.lazy import lazy_module, module_available
 
-try:
-    from bs4 import BeautifulSoup
-    _BS4 = True
-except ImportError:
-    _BS4 = False
+_REQUESTS = module_available("requests")
+if _REQUESTS:
+    requests = lazy_module("requests")
+
+_BS4 = module_available("bs4")
+if _BS4:
+    bs4 = lazy_module("bs4")
 
 _BASE_DIR = Path(__file__).resolve().parent.parent
 _BOUNTIES_FILE = _BASE_DIR / "memory" / "bounty_targets.json"

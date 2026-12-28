@@ -1,3 +1,5 @@
+from core.lazy import lazy_module, module_available
+
 #computer_control.py
 import io
 import json
@@ -15,19 +17,15 @@ import time
 import random
 from pathlib import Path
 
-try:
-    import pyautogui
+_PYAUTOGUI = module_available('pyautogui')
+if _PYAUTOGUI:
+    pyautogui = lazy_module('pyautogui')
     pyautogui.FAILSAFE = True
     pyautogui.PAUSE    = 0.05
-    _PYAUTOGUI = True
-except ImportError:
-    _PYAUTOGUI = False
 
-try:
-    import pyperclip
-    _PYPERCLIP = True
-except ImportError:
-    _PYPERCLIP = False
+_PYPERCLIP = module_available('pyperclip')
+if _PYPERCLIP:
+    pyperclip = lazy_module('pyperclip')
 
 def _base_dir() -> Path:
     if getattr(sys, "frozen", False):

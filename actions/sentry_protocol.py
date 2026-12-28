@@ -12,6 +12,8 @@ Provides autonomous workstation surveillance when the user is away:
 
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 import json
 import os
 import sys
@@ -20,23 +22,17 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-try:
-    import cv2
-    _CV2 = True
-except ImportError:
-    _CV2 = False
+_CV2 = module_available('cv2')
+if _CV2:
+    cv2 = lazy_module('cv2')
 
-try:
-    import requests
-    _REQUESTS = True
-except ImportError:
-    _REQUESTS = False
+_REQUESTS = module_available('requests')
+if _REQUESTS:
+    requests = lazy_module('requests')
 
-try:
-    import pyautogui
-    _PYAUTOGUI = True
-except ImportError:
-    _PYAUTOGUI = False
+_PYAUTOGUI = module_available('pyautogui')
+if _PYAUTOGUI:
+    pyautogui = lazy_module('pyautogui')
 
 
 # ── Configuration & State ───────────────────────────────────────────────────

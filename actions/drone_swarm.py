@@ -10,6 +10,8 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 import datetime
 import json
 import os
@@ -19,7 +21,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-import requests
+requests = lazy_module('requests')
 
 try:
     import psutil

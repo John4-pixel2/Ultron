@@ -7,6 +7,8 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 import asyncio
 from datetime import datetime, timezone
 import json
@@ -18,11 +20,9 @@ import subprocess
 import time
 from typing import Any, Optional
 
-try:
-    import bleak
-    _BLEAK = True
-except ImportError:
-    _BLEAK = False
+_BLEAK = module_available('bleak')
+if _BLEAK:
+    bleak = lazy_module('bleak')
 
 _OS = platform.system()
 _WIN_HIDE: dict = {"creationflags": subprocess.CREATE_NO_WINDOW} if _OS == "Windows" else {}

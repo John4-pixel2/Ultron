@@ -8,6 +8,8 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 import concurrent.futures
 from datetime import datetime, timezone
 import json
@@ -26,17 +28,13 @@ try:
 except ImportError:
     _PSUTIL = False
 
-try:
-    import dns.resolver
-    _DNSPYTHON = True
-except ImportError:
-    _DNSPYTHON = False
+_DNSPYTHON = module_available('dns')
+if _DNSPYTHON:
+    dns = lazy_module('dns', 'dns.resolver')
 
-try:
-    import requests
-    _REQUESTS = True
-except ImportError:
-    _REQUESTS = False
+_REQUESTS = module_available('requests')
+if _REQUESTS:
+    requests = lazy_module('requests')
 
 _OS = platform.system()
 _WIN_HIDE: dict = {"creationflags": subprocess.CREATE_NO_WINDOW} if _OS == "Windows" else {}

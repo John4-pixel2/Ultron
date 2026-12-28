@@ -7,6 +7,8 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 from datetime import datetime
 import json
 import os
@@ -16,11 +18,9 @@ import tempfile
 import time
 from typing import Any, Optional
 
-try:
-    import mss
-    _MSS = True
-except ImportError:
-    _MSS = False
+_MSS = module_available('mss')
+if _MSS:
+    mss = lazy_module('mss')
 
 try:
     from PIL import Image
@@ -28,11 +28,9 @@ try:
 except ImportError:
     _PIL = False
 
-try:
-    import pytesseract
-    _TESSERACT = True
-except ImportError:
-    _TESSERACT = False
+_TESSERACT = module_available('pytesseract')
+if _TESSERACT:
+    pytesseract = lazy_module('pytesseract')
 
 _BASE_DIR = Path(__file__).resolve().parent.parent
 

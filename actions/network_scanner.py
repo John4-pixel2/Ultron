@@ -6,6 +6,8 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 import concurrent.futures
 import json
 import os
@@ -16,11 +18,9 @@ import subprocess
 import time
 from typing import Any, Optional
 
-try:
-    import requests
-    _REQUESTS = True
-except ImportError:
-    _REQUESTS = False
+_REQUESTS = module_available('requests')
+if _REQUESTS:
+    requests = lazy_module('requests')
 
 _OS = platform.system()
 _WIN_HIDE: dict = {"creationflags": subprocess.CREATE_NO_WINDOW} if _OS == "Windows" else {}

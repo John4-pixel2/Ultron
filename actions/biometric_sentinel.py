@@ -10,6 +10,8 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 import ctypes
 import json
 import os
@@ -19,11 +21,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-try:
-    import cv2
-    _CV2 = True
-except ImportError:
-    _CV2 = False
+_CV2 = module_available('cv2')
+if _CV2:
+    cv2 = lazy_module('cv2')
 
 import numpy as np
 

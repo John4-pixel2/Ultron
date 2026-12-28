@@ -5,11 +5,11 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
-try:
-    import pyperclip
-    _PYPERCLIP = True
-except ImportError:
-    _PYPERCLIP = False
+from core.lazy import lazy_module, module_available
+
+_PYPERCLIP = module_available('pyperclip')
+if _PYPERCLIP:
+    pyperclip = lazy_module('pyperclip')
 
 
 def get_clipboard() -> str:

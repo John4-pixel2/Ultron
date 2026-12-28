@@ -11,6 +11,8 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 import ctypes
 import json
 import os
@@ -21,11 +23,9 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-try:
-    import pyautogui
-    _PYAUTOGUI = True
-except ImportError:
-    _PYAUTOGUI = False
+_PYAUTOGUI = module_available('pyautogui')
+if _PYAUTOGUI:
+    pyautogui = lazy_module('pyautogui')
 
 _OS = platform.system()
 _WIN_HIDE: dict = {"creationflags": subprocess.CREATE_NO_WINDOW} if _OS == "Windows" else {}

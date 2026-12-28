@@ -9,18 +9,18 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 import math
 import platform
 import random
 import time
 from typing import Any, Optional
 
-try:
-    import pyautogui
-    _PYAUTOGUI = True
+_PYAUTOGUI = module_available('pyautogui')
+if _PYAUTOGUI:
+    pyautogui = lazy_module('pyautogui')
     pyautogui.FAILSAFE = True  # Slamming mouse to corner stops execution
-except ImportError:
-    _PYAUTOGUI = False
 
 
 # ── Bézier Curve & Human-Like Movement ──────────────────────────────────────

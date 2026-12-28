@@ -78,8 +78,12 @@ def _nvml_gpu() -> float:
 
 
 def _get_gpu_usage() -> float:
-    # pynvml — subprocess-free, works everywhere if installed
     global _pynvml_lib, _pynvml_h, _pynvml_ok
+    # macOS has no NVML: skip pynvml import (deprecation warning) and dylib probes.
+    if platform.system() == "Darwin":
+        _pynvml_ok = False
+        return -1.0
+    # pynvml — subprocess-free, works everywhere if installed
     if _pynvml_ok is not False:
         try:
             if _pynvml_h is None:

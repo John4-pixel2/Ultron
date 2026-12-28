@@ -7,6 +7,8 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 import concurrent.futures
 from datetime import datetime, timezone
 import json
@@ -15,11 +17,9 @@ from pathlib import Path
 import time
 from typing import Any, Optional
 
-try:
-    import requests
-    _REQUESTS = True
-except ImportError:
-    _REQUESTS = False
+_REQUESTS = module_available('requests')
+if _REQUESTS:
+    requests = lazy_module('requests')
 
 _BASE_DIR = Path(__file__).resolve().parent.parent
 _FLEET_PATH = _BASE_DIR / "memory" / "server_fleet.json"

@@ -8,6 +8,8 @@ main Gemini Live session; there is no separate vision session here.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 import io
 import json
 import sys
@@ -15,18 +17,13 @@ from pathlib import Path
 
 import numpy as np
 
-try:
-    import cv2
-    _CV2 = True
-except ImportError:
-    _CV2 = False
+_CV2 = module_available('cv2')
+if _CV2:
+    cv2 = lazy_module('cv2')
 
-try:
-    import mss
-    import mss.tools
-    _MSS = True
-except ImportError:
-    _MSS = False
+_MSS = module_available('mss')
+if _MSS:
+    mss = lazy_module('mss', 'mss.tools')
 
 try:
     import PIL.Image

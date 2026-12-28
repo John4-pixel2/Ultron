@@ -27,7 +27,8 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
-import requests
+from core.lazy import lazy_module
+requests = lazy_module("requests")
 
 from memory.config_manager import get_telegram_config, save_telegram_config
 

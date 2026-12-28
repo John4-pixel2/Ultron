@@ -12,13 +12,6 @@ import webbrowser
 from pathlib import Path
 from typing import Optional
 
-from playwright.async_api import (
-    async_playwright,
-    BrowserContext,
-    Page,
-    Playwright,
-    TimeoutError as PlaywrightTimeout,
-)
 _OS = platform.system()   # "Windows" | "Darwin" | "Linux"
 
 def _normalize_url(url: str) -> str:
@@ -478,6 +471,7 @@ class _BrowserSession:
         self._loop.run_forever()
 
     async def _async_init(self):
+        from playwright.async_api import async_playwright
         self._pw = await async_playwright().start()
 
     def run(self, coro, timeout: int = 60) -> str:
@@ -633,6 +627,7 @@ class _BrowserSession:
         return self._page
 
     async def go_to(self, url: str) -> str:
+        from playwright.async_api import TimeoutError as PlaywrightTimeout
 
         url      = _normalize_url(url)
         page     = await self._get_page()
@@ -669,6 +664,7 @@ class _BrowserSession:
         return await self.go_to(base + query.replace(" ", "+"))
 
     async def click(self, selector: str = None, text: str = None) -> str:
+        from playwright.async_api import TimeoutError as PlaywrightTimeout
         page = await self._get_page()
         try:
             if text:

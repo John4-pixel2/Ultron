@@ -16,13 +16,13 @@ import urllib.parse
 from pathlib import Path
 from typing import Any, Optional
 
-import requests
+from core.lazy import lazy_module, module_available
 
-try:
-    from bs4 import BeautifulSoup
-    _BS4 = True
-except ImportError:
-    _BS4 = False
+requests = lazy_module("requests")
+
+_BS4 = module_available("bs4")
+if _BS4:
+    bs4 = lazy_module("bs4")
 
 try:
     from actions.web_search import _ddg_search
@@ -49,7 +49,7 @@ def _extract_clean_text(html: str) -> str:
         text = re.sub(r"<[^>]+>", " ", text)
         return " ".join(text.split())
 
-    soup = BeautifulSoup(html, "html.parser")
+    soup = bs4.BeautifulSoup(html, "html.parser")
     for elem in soup(["script", "style", "nav", "footer", "header", "noscript", "aside", "svg"]):
         elem.decompose()
 
@@ -83,7 +83,7 @@ def price_hunter(product_query: str) -> str:
         try:
             resp = requests.get("https://lite.duckduckgo.com/lite/", params={"q": f"{clean_query} price buy"}, headers=_HEADERS, timeout=8)
             if resp.status_code == 200 and _BS4:
-                soup = BeautifulSoup(resp.text, "html.parser")
+                soup = bs4.BeautifulSoup(resp.text, "html.parser")
                 for r in soup.find_all("tr"):
                     a_elem = r.find("a", class_="result-link")
                     snippet_elem = r.find("td", class_="result-snippet")
@@ -205,7 +205,7 @@ def deep_web_research(topic: str) -> str:
         try:
             resp = requests.get("https://lite.duckduckgo.com/lite/", params={"q": clean_topic}, headers=_HEADERS, timeout=8)
             if resp.status_code == 200 and _BS4:
-                soup = BeautifulSoup(resp.text, "html.parser")
+                soup = bs4.BeautifulSoup(resp.text, "html.parser")
                 for r in soup.find_all("tr"):
                     a_elem = r.find("a", class_="result-link")
                     snippet_elem = r.find("td", class_="result-snippet")

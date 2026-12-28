@@ -1,3 +1,5 @@
+from core.lazy import lazy_module, module_available
+
 #desktop.py
 import os
 import sys
@@ -9,11 +11,9 @@ import platform
 from pathlib import Path
 from datetime import datetime
 
-try:
-    import pyautogui
-    _PYAUTOGUI = True
-except ImportError:
-    _PYAUTOGUI = False
+_PYAUTOGUI = module_available('pyautogui')
+if _PYAUTOGUI:
+    pyautogui = lazy_module('pyautogui')
 
 _OS = platform.system()  # "Windows" | "Darwin" | "Linux"
 

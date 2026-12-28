@@ -8,6 +8,8 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 import collections
 from datetime import datetime, timezone
 import math
@@ -19,7 +21,7 @@ import threading
 import time
 from typing import Any, Callable, Optional
 
-import cv2
+cv2 = lazy_module('cv2')
 import numpy as np
 
 _OS = platform.system()

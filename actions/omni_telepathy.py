@@ -10,22 +10,20 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 import os
 import sys
 import time
 from typing import Any, Optional
 
-try:
-    import pyperclip
-    _PYPERCLIP = True
-except ImportError:
-    _PYPERCLIP = False
+_PYPERCLIP = module_available('pyperclip')
+if _PYPERCLIP:
+    pyperclip = lazy_module('pyperclip')
 
-try:
-    import pyautogui
-    _PYAUTOGUI = True
-except ImportError:
-    _PYAUTOGUI = False
+_PYAUTOGUI = module_available('pyautogui')
+if _PYAUTOGUI:
+    pyautogui = lazy_module('pyautogui')
 
 
 def telepathy_status() -> str:

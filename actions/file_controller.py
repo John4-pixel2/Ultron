@@ -1,14 +1,14 @@
+from core.lazy import lazy_module, module_available
+
 import os
 import shutil
 import platform
 from pathlib import Path
 from datetime import datetime
 
-try:
-    import send2trash
-    _SEND2TRASH = True
-except ImportError:
-    _SEND2TRASH = False
+_SEND2TRASH = module_available('send2trash')
+if _SEND2TRASH:
+    send2trash = lazy_module('send2trash')
 
 from core.undo import push_undo
 

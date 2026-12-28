@@ -9,11 +9,11 @@ from pathlib import Path
 from datetime import datetime
 from urllib.parse import quote_plus
 
-try:
-    import pyautogui
-    _PYAUTOGUI = True
-except ImportError:
-    _PYAUTOGUI = False
+from core.lazy import lazy_module, module_available
+
+_PYAUTOGUI = module_available("pyautogui")
+if _PYAUTOGUI:
+    pyautogui = lazy_module("pyautogui")
 
 try:
     import numpy as np
@@ -21,17 +21,13 @@ try:
 except ImportError:
     _NUMPY = False
 
-try:
-    import requests
-    _REQUESTS_OK = True
-except ImportError:
-    _REQUESTS_OK = False
+_REQUESTS_OK = module_available("requests")
+if _REQUESTS_OK:
+    requests = lazy_module("requests")
 
-try:
-    from youtube_transcript_api import YouTubeTranscriptApi
-    _TRANSCRIPT_OK = True
-except ImportError:
-    _TRANSCRIPT_OK = False
+_TRANSCRIPT_OK = module_available("youtube_transcript_api")
+if _TRANSCRIPT_OK:
+    yt = lazy_module("youtube_transcript_api")
 
 from config import get_os, is_windows, is_mac, is_linux
 
@@ -137,7 +133,7 @@ def _get_transcript(video_id: str) -> str | None:
     if not _TRANSCRIPT_OK:
         return None
     try:
-        transcript_list = YouTubeTranscriptApi.list_transcripts(video_id)
+        transcript_list = yt.YouTubeTranscriptApi.list_transcripts(video_id)
         transcript      = None
 
         lang_priority = ["en", "tr", "de", "fr", "es", "it", "pt", "ru", "ja", "ko", "ar", "zh"]

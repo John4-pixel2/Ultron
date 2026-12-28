@@ -25,7 +25,8 @@ import time
 from pathlib import Path
 from typing import Callable, Generator
 
-import requests
+from core.lazy import lazy_module
+requests = lazy_module("requests")
 
 # Matches a sentence boundary: [.!?] followed by whitespace, or a blank line.
 # Avoids splitting on decimals (3.5) because those have no space after the dot.
@@ -890,9 +891,11 @@ def _call_unified_once(
 # (fails over across every healthy model), then verified single models. Invalid
 # keys, unpaid providers and dead models were cleaned out of the pool DB.
 _POOL_FALLBACK_MODELS = [
+    # OpenRouter free route through the pool: separate rate-limit bucket from
+    # Groq's shared 8k TPM, so one Groq 413/429 doesn't starve the next route.
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
     "auto",
     "openai/gpt-oss-120b",
-    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
 ]
 
 # Last model that actually answered — tried first on the next call.

@@ -7,6 +7,8 @@ Auto-discovered by core/action_loader.py.
 """
 from __future__ import annotations
 
+from core.lazy import lazy_module, module_available
+
 from datetime import datetime, timezone
 import json
 import os
@@ -19,11 +21,9 @@ from typing import Any, Callable, Optional
 
 import psutil
 
-try:
-    import pygetwindow as gw
-    _GW_AVAILABLE = True
-except ImportError:
-    _GW_AVAILABLE = False
+_GW_AVAILABLE = module_available('pygetwindow')
+if _GW_AVAILABLE:
+    gw = lazy_module('pygetwindow')
 
 _OS = platform.system()
 _WIN_HIDE: dict = {"creationflags": subprocess.CREATE_NO_WINDOW} if _OS == "Windows" else {}

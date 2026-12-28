@@ -9,7 +9,8 @@ import json
 import os
 from pathlib import Path
 
-import requests
+from core.lazy import lazy_module
+requests = lazy_module("requests")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 CONFIG_PATH = BASE_DIR / "config" / "backends.json"
