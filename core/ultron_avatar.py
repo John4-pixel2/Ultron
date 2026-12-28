@@ -80,6 +80,8 @@ class UltronAvatar:
         self._cached_skull: QPixmap | None = None
         self._cached_chin: QPixmap | None = None
         self._cached_glow: QPixmap | None = None
+        self._aura_key = None
+        self._aura_pm: QPixmap | None = None
 
         # Build multi-layer decomposition
         self._load_and_decompose_layers(image_path)
@@ -390,7 +392,9 @@ class UltronAvatar:
 
         p.save()
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+        # Cached layers are already rendered at the device pixel size (see
+        # below); smoothing would resample the whole head on every frame.
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
 
         # Ultron Crimson & Tactical Palette
         red_core = QColor(255, 31, 67)       # Vibrant Ultron crimson
@@ -408,19 +412,47 @@ class UltronAvatar:
             red_dim = QColor(160, 90, 16)
 
         amp = self._amp
+        try:
+            dpr = max(1.0, float(p.device().devicePixelRatioF()))
+        except Exception:
+            dpr = 1.0
 
         # ── 1. Atmosphere / Radial Backlight Aura ─────────────────────────────
+        # A radial gradient over a large ellipse is one of the costliest raster
+        # ops in the frame. The aura only changes with radius / colour / alpha,
+        # not every tick, so cache it as a pixmap and blit it instead.
         ar = r * 1.35
-        g_aura = QRadialGradient(cx, cy - r * 0.05, ar)
         a0 = int(_clamp(32 + 45 * amp + (30 if self._speaking else 0), 10, 110))
         if self._muted:
             a0 = 12
-        g_aura.setColorAt(0.00, QColor(red_core.red(), red_core.green(), red_core.blue(), a0))
-        g_aura.setColorAt(0.50, QColor(red_dim.red(), red_dim.green(), red_dim.blue(), int(a0 * 0.35)))
-        g_aura.setColorAt(1.00, QColor(0, 0, 0, 0))
-        p.setBrush(QBrush(g_aura))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.drawEllipse(QRectF(cx - ar, cy - r * 0.05 - ar, ar * 2, ar * 2))
+        acy = cy - r * 0.05
+        # Bake the gradient at full alpha and modulate with painter opacity:
+        # keying the cache on the live alpha rebuilt a multi-MB pixmap every
+        # frame while speaking (amp changes -> a0 changes).
+        _base_a = 110
+        _akey = (int(round(2 * ar * dpr)), red_core.rgb(), red_dim.rgb(), dpr)
+        if getattr(self, "_aura_key", None) != _akey:
+            _sz = max(4, int(round(2 * ar * dpr)))
+            _aimg = QPixmap(_sz, max(4, _sz))
+            _aimg.fill(Qt.GlobalColor.transparent)
+            _aimg.setDevicePixelRatio(dpr)
+            _ap = QPainter(_aimg)
+            _ap.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            _ag = QRadialGradient(ar, ar, ar)
+            _ag.setColorAt(0.00, QColor(red_core.red(), red_core.green(), red_core.blue(), _base_a))
+            _ag.setColorAt(0.50, QColor(red_dim.red(), red_dim.green(), red_dim.blue(), int(_base_a * 0.35)))
+            _ag.setColorAt(1.00, QColor(0, 0, 0, 0))
+            _ap.setBrush(QBrush(_ag))
+            _ap.setPen(Qt.PenStyle.NoPen)
+            _ap.drawEllipse(QRectF(0, 0, 2 * ar, 2 * ar))
+            _ap.end()
+            self._aura_pm = _aimg
+            self._aura_key = _akey
+        if getattr(self, "_aura_pm", None) is not None:
+            p.save()
+            p.setOpacity(_clamp(a0 / float(_base_a), 0.0, 1.0))
+            p.drawPixmap(QPointF(cx - ar, acy - ar), self._aura_pm)
+            p.restore()
 
         # ── 2. Holographic HUD Rings & Telemetry ──────────────────────────────
         self._paint_hud_rings(p, cx, cy, r, red_core, red_dim, amp)
@@ -430,24 +462,22 @@ class UltronAvatar:
         head_h = head_w * (530.0 / 474.0)
         target_w = max(16, int(head_w))
         target_h = max(16, int(head_h))
+        phys_w = max(16, int(round(target_w * dpr)))
+        phys_h = max(16, int(round(target_h * dpr)))
 
-        if self._cache_key != (target_w, target_h):
-            self._cached_skull = QPixmap.fromImage(self._skull_img).scaled(
-                target_w, target_h,
-                Qt.AspectRatioMode.IgnoreAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            self._cached_chin = QPixmap.fromImage(self._chin_img).scaled(
-                target_w, target_h,
-                Qt.AspectRatioMode.IgnoreAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            self._cached_glow = QPixmap.fromImage(self._glow_mask).scaled(
-                target_w, target_h,
-                Qt.AspectRatioMode.IgnoreAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            self._cache_key = (target_w, target_h)
+        if self._cache_key != (target_w, target_h, dpr):
+            def _scaled(img):
+                pm = QPixmap.fromImage(img).scaled(
+                    phys_w, phys_h,
+                    Qt.AspectRatioMode.IgnoreAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+                pm.setDevicePixelRatio(dpr)
+                return pm
+            self._cached_skull = _scaled(self._skull_img)
+            self._cached_chin = _scaled(self._chin_img)
+            self._cached_glow = _scaled(self._glow_mask)
+            self._cache_key = (target_w, target_h, dpr)
 
         # 3D Head placement with parallax and speech nod
         px = cx + self._yaw * (r * 0.18)

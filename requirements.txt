@@ -20,6 +20,7 @@ edge-tts>=6.1.0              # Neural voice engine (Ultron, Titan, Marcus, etc.)
 miniaudio>=1.59              # Low-latency streaming MP3 decoder for EdgeTTS
 pyttsx3>=2.90                # SAPI5 offline speech fallback engine
 SpeechRecognition>=3.10.0    # STT input audio processing
+webrtcvad-wheels>=2.0.14     # lightweight WebRTC VAD gate + high-pass (core/audio_gate.py)
 
 # ── Web search & browser control ──────────────────────────────────────────────
 requests>=2.31,<3
