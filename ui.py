@@ -32,9 +32,9 @@ from PyQt6.QtCore import (
     QUrl, pyqtSignal,
 )
 from PyQt6.QtGui import (
-    QBrush, QColor, QConicalGradient, QDragEnterEvent, QDropEvent, QFont,
+    QBrush, QColor, QConicalGradient, QDesktopServices, QDragEnterEvent, QDropEvent, QFont,
     QFontDatabase, QKeySequence, QLinearGradient, QPainter, QPainterPath,
-    QPen, QPixmap, QRadialGradient, QShortcut,
+    QPen, QPixmap, QRadialGradient, QShortcut, QTextCharFormat,
 )
 # Video playback for the HUD. Part of PyQt6, so it costs no new dependency —
 # but the multimedia plugins are a separate piece of the Qt install and can be
@@ -50,11 +50,13 @@ except Exception as _e:            # noqa: BLE001 - reported, never fatal
     print(f"[Video] playback unavailable ({_e}) — the HUD will not show video.")
 
 from PyQt6.QtWidgets import (
-    QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+    QApplication, QCheckBox, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
     QMainWindow, QPushButton, QScrollArea, QSizePolicy, QSplitter,
     QGraphicsScene, QGraphicsView,
     QStackedWidget, QTextEdit, QVBoxLayout, QWidget, QProgressBar,
 )
+
+from core.command_legend import legend_qt_html
 
 try:
     from core.ultron_avatar import UltronAvatar
@@ -325,6 +327,10 @@ class _SysMetrics:
             self.tmp = tmp
 
     def _get_gpu(self) -> float:
+        # macOS has no NVML: don't import pynvml or probe a non-existent dylib on every poll.
+        if _OS == "Darwin":
+            return -1.0
+
         # pynvml — subprocess-free; initialise once and reuse the handle.
         # Re-initialising NVML on every poll is slow, so cache it and stop
         # retrying pynvml entirely once it proves unavailable here.
@@ -486,7 +492,7 @@ class HudCanvas(QWidget):
 
         self._tmr = QTimer(self)
         self._tmr.timeout.connect(self._step)
-        self._tmr.start(16)
+        self._tmr.start(33)   # idle cadence; _step() speeds up to 16 ms when active
 
     def set_active_task(self, task_name: str, label: str = "", details: str = "") -> None:
         """Activate specialized Marvel/Ultron procedural task animation."""
@@ -589,21 +595,35 @@ class HudCanvas(QWidget):
         if lv > self._live_amp:
             self._live_amp = lv
 
-    def _make_grid(self, W: int, H: int) -> QPixmap:
-        """Pre-render the static grid-dot background into a transparent pixmap so
-        paintEvent can blit it once per frame instead of running a nested
-        drawPoint() loop across the whole widget every 16 ms."""
-        pm = QPixmap(max(1, W), max(1, H))
+    def _make_grid(self, W: int, H: int, dpr: float = 1.0) -> QPixmap:
+        """Build one 48 px grid tile instead of a full-canvas pixmap.
+
+        The old full-window cache cost ~11 MB at Retina resolution; tiling a
+        48x48 texture in paintEvent looks identical and uses a few KB.
+        """
+        size = 48
+        px = max(1, int(round(size * dpr)))
+        pm = QPixmap(px, px)
+        pm.setDevicePixelRatio(dpr)
         pm.fill(Qt.GlobalColor.transparent)
         gp = QPainter(pm)
         gp.setPen(QPen(qcol(C.PRI_GHO), 1))
-        for x in range(0, W, 48):
-            for y in range(0, H, 48):
-                gp.drawPoint(x, y)
+        gp.drawPoint(1, 1)
         gp.end()
         return pm
 
     def _step(self):
+        now = time.time()
+        # Hidden or minimised: nothing is visible, so stop stepping/painting
+        # entirely and just poll slowly for the window coming back.
+        if not self._on_screen():
+            self._step_t = now
+            if self._tmr.interval() != 250:
+                self._tmr.setInterval(250)
+            return
+        if self._tmr.interval() == 250:
+            self._step_t = now
+            self._tmr.setInterval(50)
         self._tick += 1
         now = time.time()
 
@@ -660,7 +680,10 @@ class HudCanvas(QWidget):
             w, h = max(1, self.width()), max(1, self.height())
             nx = (loc.x() - w / 2.0) / (w / 2.0)
             ny = (loc.y() - h / 2.0) / (h / 2.0)
-            if -3.5 <= nx <= 3.5 and -3.5 <= ny <= 3.5:
+            # Only count as active while the pointer is actually over the
+            # canvas. The old ±3.5 window covered most of the screen, so the
+            # HUD almost always painted at active cadence (~30 fps).
+            if -1.0 <= nx <= 1.0 and -1.0 <= ny <= 1.0:
                 cursor_x = max(-1.0, min(1.0, nx))
                 cursor_y = max(-1.0, min(1.0, ny))
                 cursor_active = True
@@ -721,24 +744,27 @@ class HudCanvas(QWidget):
         else:
             _blinked = False
 
-        # Repaint throttling — advancing the animation state above is cheap at
-        # 60 Hz, but the paint is heavy. Active (speaking, audio, thinking) runs
-        # at ~30 Hz, which is the frame rate animation has used for talking
-        # characters forever and is indistinguishable here; idle drops to ~20 Hz
-        # so a sleeping HUD stops pinning a CPU core. The visuals stay smooth
-        # either way because the animation state keeps stepping at 60 Hz.
-        self._paint_tick = (self._paint_tick + 1) % 6
-        active = (self.speaking or amp > 0.02
-                  or self.state in ("THINKING", "PROCESSING")
-                  or bool(cursor_active))
-        if _blinked or (self._paint_tick % 2 == 0 if active
-                        else self._paint_tick % 3 == 0):
-            # Nothing is on screen when the window is hidden or minimised, so
-            # rendering the avatar into it is pure waste — and this app is meant
-            # to sit running all day. The animation state above keeps stepping,
-            # so it picks up mid-motion instead of snapping when you come back.
-            if self._on_screen():
-                self.update()
+        # Repaint throttling — advancing the animation state above is cheap,
+        # but the paint is heavy. Active (speaking, audio, thinking) steps at
+        # 60 Hz and paints every other frame (~30 Hz); idle steps at 30 Hz and
+        # paints every other frame (~15 Hz), so a sleeping HUD stops pinning a
+        # CPU core. Hidden/minimised windows are skipped at the top of _step().
+        # Ambient mic noise sits around 0.05 on the 0..1 level scale; the old
+        # 0.02 threshold kept the HUD in the 30 Hz active branch permanently.
+        # Only real activity (speech, loud audio, thinking) warrants the 20 ms
+        # timer. Merely resting the mouse over the HUD should not pin a core;
+        # hover gets the slower 50 ms timer at 10 fps instead of 25 fps.
+        hot = (self.speaking or amp > 0.35
+               or self.state in ("THINKING", "PROCESSING"))
+        active = hot or bool(cursor_active)
+        _want_iv = 20 if hot else 50
+        if self._tmr.interval() != _want_iv:
+            self._tmr.setInterval(_want_iv)
+        self._paint_tick = (self._paint_tick + 1) % 4
+        # Idle: 50 ms ticks, paint every 4th (~5 fps). Hover: 50 ms ticks,
+        # every 2nd (~10 fps). Hot: 20 ms ticks, every 2nd (~25 fps).
+        if _blinked or self._paint_tick % (2 if active else 4) == 0:
+            self.update()
 
     def _on_screen(self) -> bool:
         """True only when this canvas can actually be seen by the user."""
@@ -927,11 +953,12 @@ class HudCanvas(QWidget):
 
         # grid dots — blitted from a cached layer; rebuilt only when the size
         # or the theme's ghost colour changes (so live re-theming still works).
-        _gkey = (W, H, C.PRI_GHO)
+        _dpr = max(1.0, float(self.devicePixelRatioF()))
+        _gkey = (_dpr, C.PRI_GHO)
         if self._grid_cache is None or self._grid_key != _gkey:
-            self._grid_cache = self._make_grid(W, H)
+            self._grid_cache = self._make_grid(W, H, _dpr)
             self._grid_key   = _gkey
-        p.drawPixmap(0, 0, self._grid_cache)
+        p.fillRect(self.rect(), QBrush(self._grid_cache))
 
         # ── holographic head ────────────────────────────────────────────────
         # Sized to the band between the top of the canvas and the status line,
@@ -1102,6 +1129,7 @@ class LogWidget(QTextEdit):
         # without bound — keeps memory flat and every insert cheap. Oldest
         # lines drop off the top automatically.
         self.document().setMaximumBlockCount(600)
+        self.setUndoRedoEnabled(False)
         self.setFont(QFont("Consolas", 9))
         self.setStyleSheet(f"""
             QTextEdit {{
@@ -1155,6 +1183,31 @@ class LogWidget(QTextEdit):
         elif tl.startswith("file:"):                             self._tag = "file"
         elif "err" in tl:                                        self._tag = "err"
         else:                                                    self._tag = "sys"
+        col = {
+            "you":  qcol(C.WHITE),
+            "ai":   qcol(C.PRI),
+            "err":  qcol(C.RED),
+            "file": qcol(C.GREEN),
+            "sys":  qcol(C.TEXT_MED),
+        }.get(self._tag, qcol(C.TEXT))
+        # Long outputs (tool results, KB dumps) must not be typed char-by-char:
+        # one QTextCursor insert + scroll per 6 ms character froze the Qt event
+        # loop for tens of seconds and starved the INTERRUPT button.
+        if len(self._text) > 240:
+            shown = self._text[:2000]
+            if len(self._text) > 2000:
+                shown += " … (gekürzt)"
+            cur = self.textCursor()
+            cur.movePosition(cur.MoveOperation.End)
+            fmt = QTextCharFormat()
+            fmt.setForeground(QBrush(col))
+            cur.insertText(shown + "\n", fmt)
+            self.setTextCursor(cur)
+            self.ensureCursorVisible()
+            self._pos = len(self._text)
+            self._tmr.stop()
+            QTimer.singleShot(10, self._next)
+            return
         self._tmr.start(6)
 
     def _step(self):
@@ -3622,6 +3675,89 @@ class RemoteKeyOverlay(QWidget):
         self.closed.emit()
 
 
+class CommandLegendOverlay(QWidget):
+    """In-HUD popup beside the header button: scrollable command legend (no browser)."""
+
+    closed = pyqtSignal()
+    _OW, _MIN_H, _MAX_H = 470, 280, 660
+
+    def __init__(self, html_body: str, on_open_browser=None, parent=None):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet(f"""
+            CommandLegendOverlay {{
+                background: rgba(7, 8, 14, 0.985);
+                border: 1.5px solid {C.PRI};
+                border-radius: 10px;
+            }}
+        """)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(14, 10, 14, 10)
+        lay.setSpacing(6)
+
+        head = QHBoxLayout()
+        title = QLabel("📖  COMMAND LEGEND")
+        title.setFont(QFont("Courier New", 10, QFont.Weight.Bold))
+        title.setStyleSheet(f"color: {C.PRI}; background: transparent;")
+        head.addWidget(title)
+        head.addStretch()
+        close_btn = QPushButton("✕")
+        close_btn.setFixedSize(24, 24)
+        close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_btn.setStyleSheet(
+            f"QPushButton {{ background: transparent; color: {C.TEXT_DIM}; border: 1px solid {C.BORDER};"
+            f" border-radius: 4px; }} QPushButton:hover {{ color: {C.WHITE}; border-color: {C.PRI}; }}"
+        )
+        close_btn.clicked.connect(self._do_close)
+        head.addWidget(close_btn)
+        lay.addLayout(head)
+
+        sep = QFrame()
+        sep.setFrameShape(QFrame.Shape.HLine)
+        sep.setStyleSheet(f"color: {C.BORDER};")
+        lay.addWidget(sep)
+
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setStyleSheet(f"background: transparent; border: none;")
+        body = QLabel(html_body)
+        body.setWordWrap(True)
+        body.setTextFormat(Qt.TextFormat.RichText)
+        body.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        body.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        body.setStyleSheet("background: transparent; padding: 2px 6px 2px 0;")
+        self._scroll.setWidget(body)
+        lay.addWidget(self._scroll, stretch=1)
+
+        foot = QHBoxLayout()
+        if on_open_browser is not None:
+            browser_btn = QPushButton("🌐  Im Browser öffnen")
+            browser_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            browser_btn.setStyleSheet(
+                f"QPushButton {{ background: {C.PANEL2}; color: {C.PRI}; border: 1px solid {C.BORDER_B};"
+                f" border-radius: 4px; padding: 5px 8px; font-family: 'Courier New'; font-size: 8pt; }}"
+                f" QPushButton:hover {{ background: {C.PRI_GHO}; color: {C.WHITE}; border-color: {C.PRI}; }}"
+            )
+            browser_btn.clicked.connect(on_open_browser)
+            foot.addWidget(browser_btn)
+        foot.addStretch()
+        done_btn = QPushButton("SCHLIESSEN")
+        done_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        done_btn.setStyleSheet(
+            f"QPushButton {{ background: transparent; color: {C.TEXT_MED}; border: 1px solid {C.BORDER};"
+            f" border-radius: 4px; padding: 5px 10px; font-family: 'Courier New'; font-size: 8pt; }}"
+            f" QPushButton:hover {{ color: {C.WHITE}; border-color: {C.PRI}; }}"
+        )
+        done_btn.clicked.connect(self._do_close)
+        foot.addWidget(done_btn)
+        lay.addLayout(foot)
+
+    def _do_close(self):
+        self.hide()
+        self.closed.emit()
+
+
 class MainWindow(QMainWindow):
     _log_sig        = pyqtSignal(str)
     _state_sig      = pyqtSignal(str)
@@ -3687,6 +3823,7 @@ class MainWindow(QMainWindow):
         self._muted            = False
         self._current_file: str | None = None
         self._remote_overlay: RemoteKeyOverlay | None = None
+        self._legend_overlay: CommandLegendOverlay | None = None
         self._customize_overlay: CustomizeOverlay | None = None
 
         central = QWidget()
@@ -4537,6 +4674,8 @@ class MainWindow(QMainWindow):
                 (cw.height() - oh) // 2,
                 ow, oh,
             )
+        if getattr(self, "_legend_overlay", None) and self._legend_overlay.isVisible():
+            self._position_legend_overlay()
         if self._remote_overlay and self._remote_overlay.isVisible():
             ow, oh = RemoteKeyOverlay._OW, RemoteKeyOverlay._OH
             self._remote_overlay.setGeometry(
@@ -4681,6 +4820,23 @@ class MainWindow(QMainWindow):
         self._voice_hdr_btn.clicked.connect(self._open_customize)
         lay.addSpacing(4)
         lay.addWidget(self._voice_hdr_btn)
+
+        self._web_hdr_btn = QPushButton("📖 LEGENDE")
+        self._web_hdr_btn.setFixedHeight(28)
+        self._web_hdr_btn.setFont(QFont("Courier New", 8, QFont.Weight.Bold))
+        self._web_hdr_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._web_hdr_btn.setToolTip("Befehlslegende direkt im HUD öffnen")
+        self._web_hdr_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {C.PANEL}; color: {C.PRI};
+                border: 1px solid {C.BORDER_B}; border-radius: 5px;
+                padding: 0 10px;
+            }}
+            QPushButton:hover {{ background: {C.PRI_GHO}; border-color: {C.PRI}; color: {C.WHITE}; }}
+        """)
+        self._web_hdr_btn.clicked.connect(self._toggle_legend)
+        lay.addSpacing(4)
+        lay.addWidget(self._web_hdr_btn)
         lay.addStretch()
 
         mid = QVBoxLayout(); mid.setSpacing(2)
@@ -4829,6 +4985,7 @@ class MainWindow(QMainWindow):
 
         lay.addWidget(_sec("COMMAND INPUT"))
         lay.addLayout(self._build_input_row())
+        lay.addWidget(self._build_sommelier_toggle())
 
         self._interrupt_btn = QPushButton("✋  INTERRUPT  [ESC]")
         self._interrupt_btn.setFixedHeight(34)
@@ -4924,6 +5081,14 @@ class MainWindow(QMainWindow):
         remote_btn.setStyleSheet(_BTN_STYLE_PRI)
         remote_btn.clicked.connect(self._open_remote)
         lay.addWidget(remote_btn)
+
+        web_btn = QPushButton("📖  COMMAND LEGEND")
+        web_btn.setFixedHeight(30)
+        web_btn.setFont(QFont("Courier New", 8, QFont.Weight.Bold))
+        web_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        web_btn.setStyleSheet(_BTN_STYLE_PRI)
+        web_btn.clicked.connect(self._open_legend)
+        lay.addWidget(web_btn)
 
         telegram_btn = QPushButton("✈  TELEGRAM REMOTE BOT")
         telegram_btn.setFixedHeight(30)
@@ -5064,6 +5229,8 @@ class MainWindow(QMainWindow):
     def _toggle_drawer(self, checked: bool):
         if checked:
             self._close_controls()
+            if getattr(self, "_legend_overlay", None) and self._legend_overlay.isVisible():
+                self._legend_overlay.hide()
             self._position_quick_drawer()
             self._quick_drawer.show()
             self._quick_drawer.raise_()
@@ -5073,6 +5240,8 @@ class MainWindow(QMainWindow):
     def _toggle_controls(self, checked: bool):
         if checked:
             self._close_setup()
+            if getattr(self, "_legend_overlay", None) and self._legend_overlay.isVisible():
+                self._legend_overlay.hide()
             self._refresh_wake_btns()   # cheap now: the state was warmed at boot
             self._position_ctrl_drawer()
             self._ctrl_drawer.show()
@@ -5085,6 +5254,8 @@ class MainWindow(QMainWindow):
             self._quick_drawer.hide()
         if hasattr(self, "_drawer_btn"):
             self._drawer_btn.setChecked(False)
+        if getattr(self, "_legend_overlay", None) and self._legend_overlay.isVisible():
+            self._legend_overlay.hide()
 
     def _close_controls(self):
         if hasattr(self, "_ctrl_drawer"):
@@ -5143,6 +5314,30 @@ class MainWindow(QMainWindow):
         send.clicked.connect(self._send)
         row.addWidget(send)
         return row
+
+    def _build_sommelier_toggle(self) -> QCheckBox:
+        chk = QCheckBox("Master Sommelier befragen")
+        self._som_chk = chk
+        chk.setCursor(Qt.CursorShape.PointingHandCursor)
+        chk.setFont(QFont("Segoe UI", 8))
+        chk.setToolTip(
+            "Wenn angehakt: Ultron befragt die Master-Sommelier-Wissensbasis "
+            "vor der Antwort (wie /dialog im Gateway-Chat)."
+        )
+        chk.setStyleSheet(f"""
+            QCheckBox {{ color: {C.TEXT_MED}; background: transparent; padding: 2px 2px; spacing: 6px; }}
+            QCheckBox:hover {{ color: {C.WHITE}; }}
+            QCheckBox::indicator {{
+                width: 14px; height: 14px; border-radius: 3px;
+                border: 1px solid {C.BORDER_B}; background: {C.PANEL2};
+            }}
+            QCheckBox::indicator:hover {{ border-color: {C.PRI}; }}
+            QCheckBox::indicator:checked {{
+                background: {C.PRI}; border-color: {C.PRI};
+                image: none;
+            }}
+        """)
+        return chk
 
     def _build_content_panel(self) -> QWidget:
         """
@@ -5676,6 +5871,57 @@ class MainWindow(QMainWindow):
         ov.show()
         self._remote_overlay = ov
         self._log.append_log(f"SYS: Remote key generated — manual: {manual or url}")
+
+    def _open_web_chat(self):
+        """Open the gateway's /chat page (with command legend) in the browser."""
+        base = os.getenv("ULTRON_GATEWAY_URL", "http://127.0.0.1:8010").rstrip("/")
+        url = f"{base}/chat"
+        QDesktopServices.openUrl(QUrl(url))
+        self._log.append_log(f"SYS: Opening web chat — {url}")
+
+    def _legend_widget(self) -> CommandLegendOverlay:
+        if self._legend_overlay is None:
+            ov = CommandLegendOverlay(
+                legend_qt_html(), on_open_browser=self._open_web_chat,
+                parent=self.centralWidget(),
+            )
+            self._legend_overlay = ov
+        return self._legend_overlay
+
+    def _position_legend_overlay(self):
+        ov = self._legend_overlay
+        if ov is None:
+            return
+        cw = self.centralWidget()
+        try:
+            anchor = self._web_hdr_btn.mapTo(cw, QPoint(0, self._web_hdr_btn.height()))
+            left = anchor.x() - 8
+        except Exception:
+            left = 260
+        left = max(12, min(left, cw.width() - CommandLegendOverlay._OW - 12))
+        top = 58
+        h = max(CommandLegendOverlay._MIN_H,
+                min(CommandLegendOverlay._MAX_H, cw.height() - top - 16))
+        ov.setGeometry(left, top, CommandLegendOverlay._OW, h)
+
+    def _toggle_legend(self):
+        ov = self._legend_widget()
+        if ov.isVisible():
+            ov._do_close()
+            return
+        self._close_setup()
+        self._close_controls()
+        self._position_legend_overlay()
+        ov.show()
+        ov.raise_()
+
+    def _open_legend(self):
+        self._close_setup()
+        self._close_controls()
+        ov = self._legend_widget()
+        self._position_legend_overlay()
+        ov.show()
+        ov.raise_()
 
     def _open_telegram_setup(self):
         self._close_setup()
@@ -6283,9 +6529,14 @@ class MainWindow(QMainWindow):
         txt = self._input.text().strip()
         if not txt: return
         self._input.clear()
-        self._log.append_log(f"You: {txt}")
+        force_sommelier = bool(getattr(self, "_som_chk", None) and self._som_chk.isChecked())
+        self._log.append_log(
+            f"You: {txt}" + ("  [Master Sommelier]" if force_sommelier else "")
+        )
         if self.on_text_command:
-            threading.Thread(target=self.on_text_command, args=(txt,), daemon=True).start()
+            threading.Thread(
+                target=self.on_text_command, args=(txt, force_sommelier), daemon=True
+            ).start()
 
     def _apply_state(self, state: str):
         self.hud.state    = state
@@ -6320,6 +6571,8 @@ class MainWindow(QMainWindow):
             return False
 
     def _show_setup(self):
+        if self._legend_overlay and self._legend_overlay.isVisible():
+            self._legend_overlay.hide()
         if self._overlay and self._overlay.isVisible():
             self._overlay.raise_()
             return

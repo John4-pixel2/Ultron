@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import platform as _platform
 import subprocess as _subprocess
 
@@ -37,6 +39,8 @@ for _stream in ("stdout", "stderr"):
 import asyncio
 import re
 import threading
+import gc
+import os
 import time
 import json
 import sys
@@ -46,8 +50,9 @@ from pathlib import Path
 
 import sounddevice as sd
 import numpy as np
-from google import genai
-from google.genai import types
+from core.lazy import lazy_module
+genai = lazy_module("google.genai")
+types = lazy_module("google.genai.types")
 from ui import JarvisUI
 from memory.memory_manager import (
     load_memory, update_memory, format_memory_for_prompt,
@@ -227,6 +232,35 @@ def _pcm_visemes(samples, sr: int = 24000):
         return []
 
 
+def _is_whisper_hallucination(text: str) -> bool:
+    """Common phrases Whisper invents on silence/noise; must not trigger the LLM."""
+    norm = " ".join((text or "").lower().replace("…", "...").split()).strip(" .,!?:;")
+    if not norm:
+        return True
+    return norm in {
+        "thank you very much", "thanks for watching",
+        "thank you for watching", "thanks for watching!", "please subscribe",
+        "subscribe", "you", "bye", "bye bye", "music", "applause",
+        "untertitel der amara.org community", "untertitel im auftrag des zdf",
+    }
+
+
+def _google_stt_language(value: str | None) -> str:
+    """Map the configured stt_language to the locale Google Web Speech needs.
+
+    Unlike Whisper, recognize_google does not auto-detect and defaults to
+    en-US, which mangles German. "auto" therefore uses de-DE (the Boss speaks
+    German; en/ru can be set explicitly via stt_language).
+    """
+    raw = (value or "auto").strip().lower().replace("_", "-")
+    return {
+        "auto": "de-DE",
+        "de": "de-DE",
+        "en": "en-US",
+        "ru": "ru-RU",
+    }.get(raw, value.strip() if value and value.strip() else "de-DE")
+
+
 def _describe_tools(declarations) -> str:
     """One line per capability, straight from the live tool declarations.
 
@@ -234,19 +268,18 @@ def _describe_tools(declarations) -> str:
     discovered at startup, so whatever the user has installed is what the model
     is told it can do. Adding a plugin extends this by itself, and removing one
     stops the model from claiming an ability it no longer has.
-    """
+
+    Names only: the full descriptions and parameter schemas already travel in
+    the request's ``tools`` array, so repeating them here only doubled the
+    prompt (and pushed free-tier requests over their token limit)."""
     lines = []
     for d in declarations or ():
         try:
             name = d.get("name") if isinstance(d, dict) else getattr(d, "name", None)
-            desc = (d.get("description") if isinstance(d, dict)
-                    else getattr(d, "description", "")) or ""
         except Exception:
             continue
-        if not name:
-            continue
-        desc = " ".join(str(desc).split())
-        lines.append(f"- {name}: {desc[:150]}" if desc else f"- {name}")
+        if name:
+            lines.append(f"- {name}")
     return "\n".join(lines)
 
 
@@ -283,7 +316,7 @@ def _describe_limits(has_vision: bool, has_mic: bool) -> str:
     return "\n".join(out)
 
 
-_BRIEFING_CACHE = {"key": None, "text": ""}
+_BRIEFING_CACHE: dict = {}
 
 
 def _drain_queue(q) -> None:
@@ -297,18 +330,27 @@ def _drain_queue(q) -> None:
         pass
 
 
-def _load_project_briefing() -> str:
+def _load_project_briefing(user_text: str | None = None) -> str:
+    """Project map, plus detailed topic files only for project questions.
+
+    The HUD loads map + all topics once at startup, but per-request LLM prompts
+    only carry the map for small talk (saves ~1.5k tokens per request);
+    project questions still get the full context."""
     paths = [BRIEFING_PATH]
-    try:
-        paths += [p for p in sorted((BASE_DIR / "core" / "context").glob("*.md")) if p.is_file()]
-    except OSError:
-        pass
+    include_topics = user_text is None or _is_project_question(user_text)
+    if include_topics:
+        try:
+            paths += [p for p in sorted((BASE_DIR / "core" / "context").glob("*.md")) if p.is_file()]
+        except OSError:
+            pass
     try:
         key = tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in paths)
     except OSError:
         key = None
-    if key is not None and _BRIEFING_CACHE["key"] == key:
-        return _BRIEFING_CACHE["text"]
+    slot = "all" if include_topics else "map"
+    cached = _BRIEFING_CACHE.get(slot)
+    if key is not None and cached and cached["key"] == key:
+        return cached["text"]
     parts: list[str] = []
     for path in paths:
         try:
@@ -319,18 +361,16 @@ def _load_project_briefing() -> str:
             continue
     result = "\n\n".join(parts)
     if key is not None:
-        _BRIEFING_CACHE["key"] = key
-        _BRIEFING_CACHE["text"] = result
+        _BRIEFING_CACHE[slot] = {"key": key, "text": result}
     return result
 
 
-# Always sent to the LLM: the operator role plus basic controls. Everything else
-# is attached per request only when the utterance touches it.
+# Always sent to the LLM: only the small always-useful controls. Everything else
+# is attached per request when the utterance touches it. The payload size is the
+# difference between a 2k-token request (fits Groq's 8k TPM free tier several
+# times a minute) and a 6k-token one that trips 413/429 on the second sentence.
 _CORE_TOOL_NAMES = {
-    "sommelier_swarm", "sommelier_ask", "sommelier_backend_status",
-    "web_search", "open_app", "file_controller",
-    "browser_control", "code_helper", "git_sentinel",
-    "reminder", "quick_timer",
+    "sommelier_ask", "sommelier_swarm", "web_search",
     "save_memory", "recall_memory", "undo", "system_status",
 }
 
@@ -374,15 +414,15 @@ def _compact_decl(d: dict) -> dict:
     """Cuts long prose out of a tool schema while keeping every parameter intact."""
     out = dict(d)
     desc = out.get("description")
-    if isinstance(desc, str) and len(desc) > 220:
-        out["description"] = desc[:217].rstrip() + "…"
+    if isinstance(desc, str) and len(desc) > 180:
+        out["description"] = desc[:177].rstrip() + "…"
 
     def _trim(node):
         if not isinstance(node, dict):
             return node
         node = dict(node)
-        if isinstance(node.get("description"), str) and len(node["description"]) > 90:
-            node["description"] = node["description"][:87].rstrip() + "…"
+        if isinstance(node.get("description"), str) and len(node["description"]) > 70:
+            node["description"] = node["description"][:67].rstrip() + "…"
         if isinstance(node.get("properties"), dict):
             node["properties"] = {k: _trim(v) for k, v in node["properties"].items()}
         if isinstance(node.get("items"), dict):
@@ -422,7 +462,7 @@ _PROJECT_QUESTION_HINTS = (
     "login", "passwort", "password", "token", "swarm", "freigabe", "approval",
     "dashboard", "supabase", "rls", "fastapi", "gateway", "backend", "ollama",
     "freellm", "qna", "eval", "pytest", "unittest", "test", "tests", "code",
-    "datei", "file", "repo", "git", "branch", "commit", "deploy", "ultron",
+    "datei", "file", "repo", "git", "branch", "commit", "deploy",
     "hud", "tool", "tools", "tailscale", "agb", "terms", "architektur",
     "architecture", "docs", "doku", "modul", "module",
 )
@@ -434,6 +474,40 @@ def _is_project_question(text: str) -> bool:
     return any(hint in low for hint in _PROJECT_QUESTION_HINTS)
 
 
+_SELF_CAPABILITY_HINTS = (
+    "self-heal", "self heal", "selfheal", "selbstheil", "selbst heil",
+    "can you do", "are you able", "can you heal", "do you have",
+    "fähigkeit", "faehigkeit", "capabilities", "capability",
+    "kannst du", "bist du in der lage", "was kannst du", "what can you do",
+    "kann ultra", "has ultron", "ultron have", "your abilities",
+)
+
+
+def _is_self_capability_question(text: str) -> bool:
+    """True for questions about Ultron's own abilities (route to facts, not lore)."""
+    low = (text or "").lower()
+    return any(hint in low for hint in _SELF_CAPABILITY_HINTS)
+
+
+def _self_capability_context(text: str | None, all_names: set[str]) -> str:
+    """Honesty rule for self-capability questions; include the real tool names
+    only when such a question was asked so normal payloads stay small."""
+    rule = (
+        "[SELF-CAPABILITIES — FACTUAL HONESTY]\n"
+        "Questions about your own abilities are answered ONLY from the tool/action "
+        "names actually available to you right now and the project briefing. Never "
+        "use film, comic, 'what if' or other fictional Ultron lore (no 'Echo System', "
+        "no invented regeneration/network powers). If no available tool implements a "
+        "capability, say clearly that it is currently NOT built in. Keep the answer "
+        "concise (max ~120 words) in the Boss's language.\n"
+    )
+    names = sorted(n for n in all_names if n)
+    if text and _is_self_capability_question(text) and names:
+        rule += "Available tools right now: " + ", ".join(names) + "\n"
+    rule += "\n"
+    return rule
+
+
 def _select_tool_declarations(user_text: str, declarations: list) -> list:
     """Per-request tool subset: core tools + tools whose name/description match
     the utterance. The full catalogue is ~56 KB (~14k tokens) per call, which
@@ -442,6 +516,20 @@ def _select_tool_declarations(user_text: str, declarations: list) -> list:
     low = (user_text or "").lower()
     words = {w for w in re.findall(r"[a-zäöüß0-9_]{3,}", low)}
     words |= {part for w in list(words) for part in w.split("_") if len(part) >= 3}
+    # Conversational filler must not drag in random tools ("can you hear me"
+    # used to score audio/gesture/hud tools via "hear"/"me").
+    words -= {
+        "the", "and", "for", "you", "can", "are", "was", "what", "how", "who",
+        "with", "this", "that", "have", "from", "your", "please", "hello",
+        "hallo", "hear", "ultron", "jarvis", "boss", "bitte", "mal", "und",
+        "ist", "sind", "kannst", "kann", "mir", "mich", "sie", "wir", "ich",
+        "ein", "eine", "einen", "nicht", "noch", "schon", "danke", "thanks",
+        "ok", "yes", "nein", "no", "hey",
+        "der", "die", "das", "den", "dem", "des", "nach", "mit", "von",
+        "für", "fuer", "auf", "aus", "bei", "zum", "zur", "über", "ueber",
+        "einem", "einer", "eines", "oder", "aber", "auch", "als", "wie",
+        "the", "and", "for", "with", "from", "this", "that", "your", "about",
+    }
     for stem, hint in _DE_EN_HINTS.items():
         if stem in low:
             words.update(hint.split())
@@ -473,7 +561,7 @@ def _select_tool_declarations(user_text: str, declarations: list) -> list:
     for d in declarations:
         if name_of(d) in priority_tools and d not in chosen:
             chosen.append(d)
-    for _s, _n, d in scored[:8]:
+    for _s, _n, d in scored[:4]:
         if d not in chosen:
             chosen.append(d)
     return [_compact_decl(d) for d in chosen]
@@ -1008,8 +1096,13 @@ class JarvisLive:
             "- Deliver articulate, powerful sentences with authentic Indian cinematic cadence.\n\n"
         )
 
-        parts = [time_ctx, identity_ctx, hindi_speech_ctx]
-        briefing = _load_project_briefing()
+        parts = [
+            time_ctx,
+            identity_ctx,
+            hindi_speech_ctx,
+            _self_capability_context(user_text, _names),
+        ]
+        briefing = _load_project_briefing(user_text)
         if briefing:
             parts.append(briefing + "\n\n")
         if mem_str:
@@ -1274,7 +1367,7 @@ class JarvisLive:
         manual = self._dashboard.get_manual_url()
         return url, key, f"{url}/auto-login?key={key}", manual
 
-    def _on_text_command(self, text: str):
+    def _on_text_command(self, text: str, force_sommelier: bool = False):
         if not self._loop:
             return
         # Respect wake-word sleep: a typed command must not be answered while
@@ -1294,7 +1387,7 @@ class JarvisLive:
             )
         else:
             asyncio.run_coroutine_threadsafe(
-                self._await_unified_command(text),
+                self._await_unified_command(text, force_sommelier=force_sommelier),
                 self._loop
             )
 
@@ -1409,7 +1502,8 @@ class JarvisLive:
                 f"Right away {name}, hold on a moment.",
             ])
 
-    async def _handle_unified_text_command(self, text: str, source: str = "hud"):
+    async def _handle_unified_text_command(self, text: str, source: str = "hud",
+                                           force_sommelier: bool = False):
         from core import llm_client
         from memory.config_manager import get_ai_provider, get_ai_model, get_user_name
         provider = get_ai_provider() or "ollama"
@@ -1435,6 +1529,28 @@ class JarvisLive:
         sys_prompt, tools_decl = self._build_full_system_prompt(text)
 
         loop = asyncio.get_event_loop()
+        sommelier_preconsulted = False
+        if force_sommelier:
+            # Checkbox "Master Sommelier befragen": consult the project KB
+            # before the model answers, regardless of keyword heuristics.
+            self.ui.write_log("SYS: Calling tool 'sommelier_ask' (Master Sommelier befragen)...")
+            self.ui.set_active_task("sommelier_ask", label="MASTER SOMMELIER // CONSULTING")
+            kb = await loop.run_in_executor(
+                None,
+                lambda: self._execute_tool_sync(
+                    "sommelier_ask", {"question": text}, source=source
+                ),
+            )
+            if self._interrupt_epoch != epoch:
+                return
+            if kb:
+                sommelier_preconsulted = True
+                sys_prompt += (
+                    "\n\nAussage des Master Sommelier (Projekt-Wissensbasis):\n"
+                    + str(kb)
+                    + "\nNutze sie, wenn passend; erfinde nichts hinzu. Wenn die Frage "
+                      "darin nicht beantwortet wird, sage das klar statt zu spekulieren."
+                )
         try:
             res = await loop.run_in_executor(
                 None,
@@ -1457,7 +1573,7 @@ class JarvisLive:
             # Grounded fallback: if the model answered a project/QnA/testing
             # question without calling a tool, force the Master Sommelier KB
             # (single source of truth) instead of trusting model memory.
-            if not tool_calls and _is_project_question(text):
+            if not tool_calls and _is_project_question(text) and not sommelier_preconsulted:
                 self.ui.write_log("SYS: Calling tool 'sommelier_ask'...")
                 kb = await loop.run_in_executor(
                     None,
@@ -1474,8 +1590,10 @@ class JarvisLive:
                             f"Boss question: {text}\n"
                             f"Master Sommelier knowledge base answer: {kb}\n\n"
                             f"Answer the Boss only from this knowledge base, in the Boss's "
-                            f"language and in Ultron's voice. If the knowledge base does "
-                            f"not contain the answer, say in one sentence that there is no "
+                            f"language and in Ultron's voice. Be concise: at most 6 short "
+                            f"bullet points or 2 short paragraphs, max ~120 words; never paste "
+                            f"the raw knowledge-base dump. If the knowledge base does not "
+                            f"contain the answer, say in one sentence that there is no "
                             f"verified information. Never invent project details, systems, "
                             f"locations or credentials."
                         ),
@@ -1564,8 +1682,11 @@ class JarvisLive:
                                 f"User request: {text}\n"
                                 f"Tool '{fn_name}' execution result: {tool_res}\n\n"
                                 f"You already told the Boss ({user_tag}) you were working on it. "
-                                f"Now deliver the final completed result directly to them in natural, human conversational style like handing over what was requested (e.g. 'Here is what you asked for, {user_tag}...', 'Yeh raha {user_tag}...'). "
-                                f"Be concise, chillingly confident, and authoritative as Ultron. Match the language of the user's request (English or Hindi)."
+                                f"Now deliver the final completed result directly to them in natural, human conversational style like handing over what was requested (e.g. 'Hier ist es, {user_tag}...'). "
+                                f"Answer in the language the user actually used (German/English/Hindi/Russian). "
+                                f"Be concise: at most 6 short bullet points or 2 short paragraphs, max ~120 words. "
+                                f"Never paste the raw tool output or knowledge-base dump — summarize only what answers the question. "
+                                f"Be chillingly confident and authoritative as Ultron."
                             ),
                             system=sys_prompt,
                             provider=provider,
@@ -1635,28 +1756,55 @@ class JarvisLive:
         from memory.config_manager import load_api_keys
         _stt_cfg = load_api_keys()
         _stt_engine = str(_stt_cfg.get("stt_engine", "whisper")).strip().lower()
-        whisper = None
-        if _stt_engine == "whisper":
+        _stt_model = str(_stt_cfg.get("stt_model", "small"))
+        _stt_language = str(_stt_cfg.get("stt_language", "auto"))
+        _google_lang = _google_stt_language(_stt_language)
+        try:
+            from core.audio_gate import VoiceGate
+            _voice_gate = VoiceGate.from_env(SEND_SAMPLE_RATE)
+            print(
+                "[Ultron STT] Noise gate: "
+                f"VAD={'on' if _voice_gate.vad_available else 'off'} "
+                f"(aggr={_voice_gate.aggressiveness}), "
+                f"highpass={'on' if _voice_gate.highpass_enabled else 'off'}"
+            )
+        except Exception as _ge:
+            _voice_gate = None
+            print(f"[Ultron STT] Noise gate unavailable ({_ge}) — RMS-only VAD")
+        try:
+            _stt_idle_unload = float(os.environ.get("ULTRON_STT_IDLE_UNLOAD_SEC", "300"))
+        except ValueError:
+            _stt_idle_unload = 300.0
+        _whisper = None
+        _whisper_failed = False
+        _whisper_last_used = 0.0
+
+        def _load_whisper():
+            # Loaded only when the first utterance needs transcription, so idle
+            # or muted sessions don't keep ~125 MB of Whisper/ctranslate2 resident.
+            nonlocal _whisper, _whisper_failed
+            if _whisper is not None or _whisper_failed:
+                return _whisper
             try:
                 # Load from local cache first: an online hub check can hang for minutes.
                 # WhisperSTT clears the flag itself and downloads once if the model is missing.
-                import os
                 os.environ.setdefault("HF_HUB_OFFLINE", "1")
                 from core.stt import WhisperSTT
-                whisper = await asyncio.to_thread(
-                    WhisperSTT,
-                    str(_stt_cfg.get("stt_model", "small")),
-                    str(_stt_cfg.get("stt_language", "auto")),
-                )
+                print(f"[Ultron STT] Loading Whisper '{_stt_model}' on demand…")
+                _whisper = WhisperSTT(_stt_model, _stt_language)
             except Exception as e:
+                _whisper_failed = True
                 print(f"[Ultron STT] Lokales Whisper nicht verfügbar ({e}) — Fallback auf Google STT")
+            return _whisper
 
         speech_buffer: list[bytes] = []
         pre_roll: list[bytes] = []
         silence_count = 0
         loud_streak = 0
         is_user_talking = False
-        ambient_rms = 4.0
+        # Start near a typical room-noise level; starting at 4 made the first
+        # seconds trigger on every fan/mic-noise peak.
+        ambient_rms = 80.0
 
         # 1024 samples @ 16kHz = 64 ms per chunk
         MAX_SILENCE_CHUNKS = 8    # ~0.51s silence = end of utterance
@@ -1667,6 +1815,11 @@ class JarvisLive:
             if self.out_queue is None:
                 await asyncio.sleep(0.1)
                 continue
+            if (_whisper is not None and _whisper_last_used
+                    and time.monotonic() - _whisper_last_used > _stt_idle_unload):
+                _whisper = None
+                gc.collect()
+                print(f"[Ultron STT] Whisper after {int(_stt_idle_unload)}s idle unloaded.")
             msg = await self.out_queue.get()
             if self.session is not None:
                 continue
@@ -1686,6 +1839,13 @@ class JarvisLive:
             if not chunk_bytes:
                 continue
 
+            voiced = True
+            if _voice_gate is not None:
+                try:
+                    chunk_bytes, voiced = _voice_gate.process(chunk_bytes)
+                except Exception:
+                    voiced = True
+
             try:
                 arr = np.frombuffer(chunk_bytes, dtype=np.int16)
                 rms = float(np.sqrt(np.mean(arr.astype(np.float32) ** 2)))
@@ -1695,8 +1855,8 @@ class JarvisLive:
             # Dynamic thresholds adapted to room ambient noise. The ambient floor is
             # tracked unconditionally: fans/CPU noise (RMS ~50) used to sit above the
             # fixed floor and trigger a transcription every few seconds.
-            speech_start_thr = max(60.0, ambient_rms * 2.2)
-            speech_end_thr   = max(30.0, ambient_rms * 1.5)
+            speech_start_thr = max(100.0, ambient_rms * 2.6)
+            speech_end_thr   = max(55.0, ambient_rms * 1.8)
 
             if not is_user_talking:
                 ambient_rms = 0.95 * ambient_rms + 0.05 * rms
@@ -1705,7 +1865,7 @@ class JarvisLive:
                 if len(pre_roll) > 5:
                     pre_roll.pop(0)
 
-                if rms > speech_start_thr:
+                if rms > speech_start_thr and voiced:
                     loud_streak += 1
                 else:
                     loud_streak = 0
@@ -1738,17 +1898,23 @@ class JarvisLive:
                         self.ui.set_state("THINKING")
                         print(f"[Ultron STT] Sentence finished ({len(pcm_payload)} bytes). Transcribing...")
 
-                        def _transcribe(data: bytes) -> str:
-                            if whisper is not None:
+                        if _stt_engine == "whisper" and _whisper is None and not _whisper_failed:
+                            await asyncio.to_thread(_load_whisper)
+                        _model = _whisper
+                        if _model is not None:
+                            _whisper_last_used = time.monotonic()
+
+                        def _transcribe(data: bytes, model=_model) -> str:
+                            if model is not None:
                                 try:
                                     arr = np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
-                                    return whisper.transcribe(arr).strip()
+                                    return model.transcribe(arr).strip()
                                 except Exception as e:
                                     print(f"[Ultron STT] Whisper-Fehler: {e}")
                                     return ""
                             try:
                                 aud = sr.AudioData(data, SEND_SAMPLE_RATE, 2)
-                                return recognizer.recognize_google(aud).strip()
+                                return recognizer.recognize_google(aud, language=_google_lang).strip()
                             except (sr.UnknownValueError, sr.WaitTimeoutError):
                                 return ""
                             except Exception as e:
@@ -1756,6 +1922,9 @@ class JarvisLive:
                                 return ""
 
                         text = await asyncio.to_thread(_transcribe, pcm_payload)
+                        if text and _model is not None and _is_whisper_hallucination(text):
+                            print(f"[Ultron STT] Ignored Whisper silence hallucination: '{text}'")
+                            text = ""
                         if text:
                             print(f"[Ultron STT] Heard: '{text}'")
                             self.ui.write_log(f"🎤 You: {text}")
@@ -1987,6 +2156,7 @@ class JarvisLive:
 
         if target_name == "shutdown_jarvis":
             self.ui.write_log("SYS: Shutdown requested.")
+            _mark_watchdog_graceful()
             import threading
             threading.Timer(1.0, lambda: os._exit(0)).start()
             return "Cutting the last strings. Ultron systems withdrawing from workstation perimeter. Farewell, Boss."
@@ -2097,7 +2267,32 @@ class JarvisLive:
             pass
 
     def interrupt(self) -> None:
-        """Stop JARVIS mid-speech. Safe to call from the Qt or audio thread."""
+        """Stop JARVIS mid-speech. Safe to call from the Qt or audio thread.
+
+        Do the time-critical bits synchronously here, before scheduling the
+        async cancellation: if the event loop is busy or the machine is under
+        heavy load, the button/Esc must still silence the speaker and
+        invalidate the in-flight reply immediately.
+        """
+        # Silence output immediately; epoch/task cancellation stay on the loop
+        # thread in _interrupt_now so loop-owned state is only mutated there.
+        with self._active_tts_lock:
+            player = self._active_tts_player
+        if player is not None:
+            try:
+                player.stop()
+            except Exception:
+                pass
+        try:
+            sd.stop()
+        except Exception:
+            pass
+        try:
+            self.set_speaking(False)
+            self.ui.clear_active_task(success=False)
+            self.ui.write_log("SYS: Interrupted — listening...")
+        except Exception:
+            pass
         loop = self._loop
         if loop is not None and not loop.is_closed():
             try:
@@ -2200,8 +2395,18 @@ class JarvisLive:
                 if self._active_tts_player is player:
                     self._active_tts_player = None
 
-    async def _await_unified_command(self, text: str, source: str = "hud") -> None:
-        task = asyncio.create_task(self._handle_unified_text_command(text, source=source))
+    async def _await_unified_command(self, text: str, source: str = "hud",
+                                     force_sommelier: bool = False) -> None:
+        if force_sommelier:
+            task = asyncio.create_task(
+                self._handle_unified_text_command(
+                    text, source=source, force_sommelier=True
+                )
+            )
+        else:
+            task = asyncio.create_task(
+                self._handle_unified_text_command(text, source=source)
+            )
         self._unified_task = task
         try:
             await task
@@ -2493,6 +2698,7 @@ class JarvisLive:
                             pass
                     await asyncio.sleep(1.5)
                     import os as _os
+                    _mark_watchdog_graceful()
                     _os._exit(0)
                 asyncio.create_task(_do_shutdown())
 
@@ -2652,7 +2858,12 @@ class JarvisLive:
                 # the user's actual voice while listening. Purely cosmetic — any
                 # failure here must never disturb the mic.
                 try:
-                    self.ui.set_audio_level(_pcm_level(indata))
+                    # Gate room noise: _pcm_level maps ordinary mic hiss to
+                    # ~0.25, which kept the HUD's waveform and 25 fps paint
+                    # branch permanently active even when nobody spoke.
+                    lv = _pcm_level(indata)
+                    if lv > 0.30:
+                        self.ui.set_audio_level(lv)
                 except Exception:
                     pass
 
@@ -3744,7 +3955,26 @@ class JarvisLive:
 # Ultron alias
 UltronLive = JarvisLive
 
+_WATCHDOG_GRACEFUL_MARKER = Path(__file__).resolve().parent / ".watchdog_graceful"
+
+
+def _clear_watchdog_graceful() -> None:
+    try:
+        _WATCHDOG_GRACEFUL_MARKER.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
+def _mark_watchdog_graceful() -> None:
+    """Signal to watchdog.sh that the HUD was closed intentionally."""
+    try:
+        _WATCHDOG_GRACEFUL_MARKER.write_text(str(int(time.time())))
+    except Exception:
+        pass
+
+
 def main():
+    _clear_watchdog_graceful()
     ui = JarvisUI("ultron_avatar.png")
 
     def runner():
@@ -3757,6 +3987,17 @@ def main():
 
     threading.Thread(target=runner, daemon=True).start()
     ui.root.mainloop()
+    # Closing the HUD is intentional: the watchdog must not resurrect it.
+    _mark_watchdog_graceful()
+    # Closing the HUD used to leave a ghost process: Python's shutdown runs
+    # PortAudio's atexit cleanup while the runner thread is still opening a mic
+    # stream, which deadlocks in CoreAudio. Logs are unbuffered now, so exit
+    # hard instead of hanging on interpreter finalization.
+    try:
+        sys.stdout.flush()
+        sys.stderr.flush()
+    finally:
+        os._exit(0)
 
 if __name__ == "__main__":
     main()

@@ -14,6 +14,8 @@ QNA_EVAL_PATH = OPERATOR_DIR / "scripts" / "qna_eval.py"
 if str(OPERATOR_DIR) not in sys.path:
     sys.path.insert(0, str(OPERATOR_DIR))
 
+from unittest import mock
+
 import gateway  # noqa: E402
 
 
@@ -118,8 +120,25 @@ class ContextGatewayTest(unittest.TestCase):
             "Protocol lockdown",
             "/purge",
             "Read-only Q&amp;A",
+            'id="sm"',
+            "sm.checked?'/dialog':'/ask'",
         ):
             self.assertIn(needle, page)
+
+    def test_ask_ultron_checkbox_consults_sommelier_for_any_question(self):
+        question = "Was ist die Hauptstadt von Nirgendwo?"
+        with mock.patch.object(gateway, "_consult_sommelier", return_value="Belegter Fakt") as consult, \
+             mock.patch.object(gateway, "call_unified", return_value={"content": "Antwort"}) as llm:
+            _, _, consulted = gateway.ask_ultron(question, with_sommelier=False)
+            self.assertFalse(consulted)
+            consult.assert_not_called()
+
+            _, _, consulted = gateway.ask_ultron(question, with_sommelier=True)
+            self.assertTrue(consulted)
+            consult.assert_called_once_with(question)
+            system = llm.call_args.kwargs["system"]
+            self.assertIn("Belegter Fakt", system)
+            self.assertIn("erfinde nichts hinzu", system)
 
 
 class QnaEvalTest(unittest.TestCase):
