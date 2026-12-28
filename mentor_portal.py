@@ -166,15 +166,56 @@ def mentor_title(username: str) -> str:
 def authenticate(username: str, password: str) -> str | None:
     username = (username or "").strip().lower()
     entry = _load_store()["mentors"].get(username)
-    if not entry or not verify_password(password or "", entry.get("password_hash", "")):
+    if not entry:
         return None
+    if entry.get("disabled", False):
+        return None
+    if not verify_password(password or "", entry.get("password_hash", "")):
+        return None
+    return username
+
+
+def disable_mentor(username: str) -> str:
+    username = (username or "").strip().lower()
+    store = _load_store()
+    if username not in store["mentors"]:
+        raise ValueError(f"Mentor '{username}' nicht gefunden.")
+    store["mentors"][username]["disabled"] = True
+    store["mentors"][username]["disabled_at"] = _utc_now()
+    _save_store(store)
+    return username
+
+
+def enable_mentor(username: str) -> str:
+    username = (username or "").strip().lower()
+    store = _load_store()
+    if username not in store["mentors"]:
+        raise ValueError(f"Mentor '{username}' nicht gefunden.")
+    store["mentors"][username].pop("disabled", None)
+    store["mentors"][username].pop("disabled_at", None)
+    _save_store(store)
+    return username
+
+
+def delete_mentor(username: str) -> str:
+    username = (username or "").strip().lower()
+    store = _load_store()
+    if username not in store["mentors"]:
+        raise ValueError(f"Mentor '{username}' nicht gefunden.")
+    del store["mentors"][username]
+    _save_store(store)
     return username
 
 
 def list_mentors() -> list[dict]:
     store = _load_store()["mentors"]
     return [
-        {"username": name, "display_name": info.get("display_name", ""), "created_at": info.get("created_at", "")}
+        {
+            "username": name,
+            "display_name": info.get("display_name", ""),
+            "created_at": info.get("created_at", ""),
+            "disabled": info.get("disabled", False),
+        }
         for name, info in sorted(store.items())
     ]
 
@@ -1298,11 +1339,18 @@ def _cli() -> None:
         print("Passwort geändert:", set_mentor_password(args[1], pw))
     elif cmd == "name" and len(args) >= 3:
         print("Anzeigename gesetzt:", set_mentor_display_name(args[1], " ".join(args[2:])))
+    elif cmd in ("disable", "lock") and len(args) >= 2:
+        print("Mentor gesperrt:", disable_mentor(args[1]))
+    elif cmd in ("enable", "unlock") and len(args) >= 2:
+        print("Mentor entsperrt:", enable_mentor(args[1]))
+    elif cmd in ("delete", "remove") and len(args) >= 2:
+        print("Mentor gelöscht:", delete_mentor(args[1]))
     elif cmd == "list":
         for m in list_mentors():
-            print(f"{m['username']}\t{m['display_name'] or '-'}\tseit {m['created_at']}")
+            status = "[GESPERRT]" if m['disabled'] else ""
+            print(f"{m['username']}\t{m['display_name'] or '-'}\tseit {m['created_at']}\t{status}")
     else:
-        sys.exit("Unbekannter Befehl. Nutzung: add <username> [--name ...] | passwd <username> | name <username> <Anzeigename> | list")
+        sys.exit("Unbekannter Befehl. Nutzung: add <username> [--name ...] | passwd <username> | name <username> <Anzeigename> | disable <username> | enable <username> | delete <username> | list")
 
 
 if __name__ == "__main__":
