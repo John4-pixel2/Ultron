@@ -281,7 +281,7 @@ Ultron comes equipped with **51 auto-discovered native tools**, categorized belo
 | **`game_updater`** | `actions/game_updater.py` | Gaming client companion: monitors Steam and launcher updates, patch notes, and downloads. |
 | **`open_app`** | `actions/open_app.py` | Application launcher: cross-platform alias mapping for dozens of applications and binaries. |
 | **`file_controller`** | `actions/file_controller.py` | File management: move, copy, rename, delete files with undo support, and download files directly via URL. |
-| **`file_processor`** | `actions/file_processor.py` | Document reader: parses and summarizes PDF, Word (.docx), PowerPoint (.pptx), and text files. |
+| **`file_processor`** | `actions/file_processor.py` | Document reader: parses PDF, Word (.docx), PowerPoint (.pptx), and text files; describes/OCRs/analyzes images locally via Apple Vision/Tesseract + Pillow incl. color style, accents and text-layout facts (`describe`/`ocr`/`style`/`colors`; Gemini optional). |
 | **`clipboard_control`** | `actions/clipboard_control.py` | System clipboard utility: inspects, replaces, pastes, and clears system clipboard contents. |
 | **`purge_protocol`** | `actions/purge_protocol.py` | Disk cleaner: safely audits and purges temporary files, crash dumps, compiler caches, and the Recycle Bin. |
 | **`reminder`** | `actions/reminder.py` | Scheduled notifications: integrates with Windows Task Scheduler, macOS LaunchAgent, and Linux systemd. |

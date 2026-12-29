@@ -380,7 +380,7 @@ _MAX_AGENT_TOOL_ROUNDS = 6
 _LOOP_FOLLOWUP_TOOLS = (
     "repo_bootstrap", "system_command", "code_helper", "file_controller",
     "git_sentinel", "open_app", "browser_control", "web_search",
-    "sommelier_ask", "project_library", "dev_agent",
+    "sommelier_ask", "project_library", "file_processor", "dev_agent",
 )
 
 # German utterance stems → English words used in the tool descriptions.
@@ -411,7 +411,12 @@ _DE_EN_HINTS = {
     "pfad": "path file", "venv": "venv python",
     "button": "click button", "buttons": "click button",
     "formular": "fill form", "ausfüll": "fill form", "ausfuell": "fill form",
-    "screenshot": "screenshot browser",
+    "screenshot": "screenshot browser image describe file",
+    "bild": "image describe file", "bilder": "image describe file",
+    "foto": "image describe file", "fotos": "image describe file",
+    "abbildung": "image describe file", "siehst": "image describe",
+    "sehen": "image describe", "erkenn": "image describe ocr",
+    "beschreib": "image describe", "ocr": "image ocr extract text",
     "deploy": "deploy git push command", "veröffentlich": "deploy push command",
     "veroeffentlich": "deploy push command", "release": "deploy release push",
     "commit": "commit", "push": "push",
@@ -468,6 +473,13 @@ _INTENT_TOOL_HINTS = (
         ("browser_control", "computer_control", "project_library"),
     ),
     (
+        ("bild", "bilder", "foto", "fotos", "image", "images", "screenshot", "ocr",
+         "siehst", "sieht", "sehen", "erkenn", "beschreib", "abbildung",
+         "farbe", "farben", "color", "colors", "design", "stil", "style", "layout",
+         "upload", "hochgeladen", "datei", "dateien", "file", "files"),
+        ("file_processor",),
+    ),
+    (
         ("bibliothek", "katalog", "weinregal", "endpunkt", "endpunkte", "endpoint", "endpoints",
          "venv", "venvs", "skript", "skripte", "script", "scripts", "pfad", "pfade",
          "wo liegt", "wo finde", "portal", "dashboard"),
@@ -500,6 +512,101 @@ def _is_project_question(text: str) -> bool:
     """True when the utterance is about the project and needs Master Sommelier."""
     low = (text or "").lower()
     return any(hint in low for hint in _PROJECT_QUESTION_HINTS)
+
+
+_IMAGE_EXTS = {"png", "jpg", "jpeg", "gif", "webp", "bmp", "tiff", "tif", "heic", "heif"}
+_IMAGE_QUESTION_HINTS = (
+    "bild", "image", "foto", "photo", "screenshot", "abbildung",
+    "siehst", "sieht", "sehen", "erkenn", "ocr", "beschreib",
+    "analysier", "was zeigt", "text auf", "ansicht", "darauf",
+    "farbe", "farben", "color", "colors", "design", "stil", "style", "layout",
+    "datei", "file", "upload",
+)
+
+
+def _is_file_upload_event(text: str) -> bool:
+    return str(text or "").lstrip().startswith("[FILE_UPLOADED]")
+
+
+def _parse_file_upload_event(text: str) -> dict:
+    info: dict[str, str] = {}
+    raw = str(text or "")
+    for key in ("path", "name", "type", "size"):
+        match = re.search(rf"(?:^|\|)\s*{key}=([^|]+)", raw)
+        if match:
+            info[key] = match.group(1).strip()
+    return info
+
+
+def _format_file_upload_ack(text: str) -> str:
+    info = _parse_file_upload_event(text)
+    name = info.get("name") or "Datei"
+    size = info.get("size") or ""
+    ext = (info.get("type") or Path(name).suffix.lstrip(".")).lower().lstrip(".")
+    kind = "Bild" if ext in _IMAGE_EXTS else "Datei"
+    suffix = f" ({size})" if size else ""
+    if kind == "Bild":
+        return f"{kind} '{name}'{suffix} ist geladen. Frag mich, was darauf zu sehen ist oder was ich damit tun soll."
+    return f"{kind} '{name}'{suffix} ist geladen. Sag mir, was ich damit tun soll."
+
+
+def _image_path_or_none(path: str | None) -> str | None:
+    if not path:
+        return None
+    ext = Path(str(path)).suffix.lower().lstrip(".")
+    return str(path) if ext in _IMAGE_EXTS else None
+
+
+def _mentions_image_question(text: str) -> bool:
+    low = str(text or "").lower()
+    return any(hint in low for hint in _IMAGE_QUESTION_HINTS)
+
+
+def _file_processor_reuses_vision(args: dict, current_file: str | None) -> bool:
+    if not current_file:
+        return False
+    action = str(args.get("action") or "describe").strip().lower()
+    if action not in ("describe", "analyze", "style", "colors", "design", "layout"):
+        return False
+    file_path = str(args.get("file_path") or "").strip()
+    return not file_path or Path(file_path).name == Path(str(current_file)).name
+
+
+def _tts_timeout_for_text(text: str) -> float:
+    """Allow real-time playback for the text, but never wait minutes on a stall."""
+    chars = len(str(text or ""))
+    return min(60.0, max(15.0, chars / 10.0 + 15.0))
+
+
+def _format_vision_failure_reply(vision_result: str, image_path: str | None) -> str:
+    reason = str(vision_result or "").strip()
+    prefix = "Bildanalyse fehlgeschlagen:"
+    if reason.startswith(prefix):
+        reason = reason[len(prefix):].strip()
+    name = Path(str(image_path)).name if image_path else "die Datei"
+    low = reason.lower()
+    if "icloud" in low or "platzhalter" in low or "dataless" in low:
+        return (
+            f"Ich kann '{name}' nicht lesen: Die Datei ist ein iCloud-Platzhalter und nicht auf dem Mac geladen. "
+            "Lade sie im Finder herunter (Wolke/„Jetzt laden“) oder speichere das Bild außerhalb von iCloud "
+            "(z. B. Downloads oder Pictures) und lade es von dort hoch."
+        )
+    if ("nicht lesbar" in low or "need authenticator" in low
+            or "permission" in low or "operation not permitted" in low):
+        return (
+            f"Ich kann '{name}' nicht lesen: macOS blockiert den Zugriff (Need authenticator). "
+            "Bitte kopiere oder exportiere das Bild in einen normalen Ordner wie Downloads oder Dokumente "
+            "und lade es von dort hoch; ein erneuter Upload aus demselben Ordner hilft nicht."
+        )
+    if "nicht gefunden" in low:
+        return (
+            f"Ich finde die hochgeladene Datei '{name}' nicht mehr. "
+            "Bitte lade sie erneut hoch, dann schaue ich sie mir an."
+        )
+    return (
+        f"Die Bildanalyse für '{name}' ist fehlgeschlagen: {reason or 'unbekannter Fehler'}. "
+        "Bitte prüfe die Datei oder lade sie erneut hoch."
+    )
 
 
 _SELF_CAPABILITY_HINTS = (
@@ -1572,6 +1679,30 @@ class JarvisLive:
         hist.append({"role": "assistant", "content": str(assistant_text)[:500]})
         del hist[:-12]
 
+    async def _deliver_direct_reply(self, user_text: str, reply: str, *, timeout: float | None = None) -> None:
+        self._record_dialogue(user_text, reply)
+        self.ui.write_log(f"{self._asst_name}: {reply}")
+        if self._dashboard:
+            try:
+                asyncio.create_task(self._dashboard.broadcast({
+                    "type": "log",
+                    "speaker": "ultron",
+                    "text": reply,
+                    "ts": datetime.now().isoformat(),
+                    "speak": True,
+                }))
+            except Exception:
+                pass
+        self.ui.clear_active_task(success=True)
+        self.set_speaking(True)
+        try:
+            await self._play_tts(reply, on_level=self.ui.set_audio_level, timeout=timeout)
+        except Exception as exc:
+            print(f"[Ultron] TTS error: {exc}")
+        finally:
+            self.set_speaking(False)
+            self.ui.set_state("ONLINE")
+
     async def _handle_unified_text_command(self, text: str, source: str = "hud",
                                            force_sommelier: bool = False):
         from core import llm_client
@@ -1579,6 +1710,36 @@ class JarvisLive:
         provider = get_ai_provider() or "ollama"
         model = get_ai_model() or "gemma4:31b-cloud"
         epoch = self._interrupt_epoch
+
+        # Upload notifications are application events, not user questions: answer
+        # deterministically so the path (which contains "Project") never gets
+        # misrouted into the Master Sommelier project-question fallback.
+        if _is_file_upload_event(text):
+            reply = _format_file_upload_ack(text)
+            info = _parse_file_upload_event(text)
+            self._record_dialogue(f"Datei hochgeladen: {info.get('name') or 'Datei'}", reply)
+            self.ui.write_log(f"{self._asst_name}: {reply}")
+            if self._dashboard:
+                try:
+                    asyncio.create_task(self._dashboard.broadcast({
+                        "type": "log",
+                        "speaker": "ultron",
+                        "text": reply,
+                        "ts": datetime.now().isoformat(),
+                        "speak": True,
+                    }))
+                except Exception:
+                    pass
+            self.ui.clear_active_task(success=True)
+            self.set_speaking(True)
+            try:
+                await self._play_tts(reply, on_level=self.ui.set_audio_level)
+            except Exception as _ue:
+                print(f"[Ultron] TTS error: {_ue}")
+            finally:
+                self.set_speaking(False)
+                self.ui.set_state("ONLINE")
+            return
 
         self.ui.set_state("THINKING")
         self.ui.set_active_task("neural_cognition", label="NEURAL COGNITION // ANALYZING DIRECTIVE")
@@ -1653,6 +1814,43 @@ class JarvisLive:
                     + "\nNutze sie, wenn passend; erfinde nichts hinzu. Wenn die Frage "
                       "darin nicht beantwortet wird, sage das klar statt zu spekulieren."
                 )
+
+        vision_context = ""
+        current_file = getattr(self.ui, "current_file", None) if getattr(self, "ui", None) is not None else None
+        image_path = _image_path_or_none(current_file)
+        if image_path and not force_sommelier and _mentions_image_question(text):
+            self.ui.set_active_task("file_processor", label="VISION // IMAGE ANALYSIS")
+            try:
+                from core import vision as _vision
+                vision_context = await loop.run_in_executor(
+                    None,
+                    lambda: _vision.analyze_image(image_path, action="describe", instruction=text),
+                )
+            except Exception as _ve:
+                print(f"[Ultron] Vision analysis failed: {_ve}")
+            if self._interrupt_epoch != epoch:
+                return
+        if vision_context:
+            if str(vision_context).startswith("Bildanalyse fehlgeschlagen"):
+                reply = _format_vision_failure_reply(vision_context, image_path)
+                print(f"[Ultron] Local vision failed: {vision_context}")
+                await self._deliver_direct_reply(text, reply)
+                return
+            print(f"[Ultron] Local vision analysis injected ({len(vision_context)} chars).")
+            sys_prompt += (
+                "\n\n[HOCHGELADENES BILD — LOKALE BILDANALYSE (FAKTEN)]\n"
+                + str(vision_context)
+                + "\nBeantworte die Frage des Bosses anhand dieser Fakten (Sprache des Bosses, knapp). "
+                  "Erfinde nichts hinzu; wenn eine Detailfrage nicht aus Text, Klassifikation, Farben, "
+                  "Farbstil, Layout oder Metadaten hervorgeht, sage das ehrlich. "
+                  "Behaupte insbesondere keine Spalten, Navigation oder UI-Elemente, die nicht in der Layout-Zeile stehen."
+            )
+            if tools_decl:
+                blocked_tools = {"file_processor", "screen_process"}
+                tools_decl = [
+                    d for d in tools_decl
+                    if str((d.get("name") if isinstance(d, dict) else getattr(d, "name", "")) or "") not in blocked_tools
+                ]
         agent_run = None
         try:
             res = await loop.run_in_executor(
@@ -1742,7 +1940,7 @@ class JarvisLive:
                     self.ui.set_active_task(first_fn, details=str(first_args))
                     self.set_speaking(True, keep_task=True)
                     try:
-                        await self._play_tts(ack, on_level=self.ui.set_audio_level)
+                        await self._play_tts(ack, on_level=self.ui.set_audio_level, timeout=20.0)
                     except Exception as _ae:
                         print(f"[Ultron] Pre-action TTS error: {_ae}")
                     finally:
@@ -1794,10 +1992,18 @@ class JarvisLive:
                                     pass
                             print(f"[Ultron] Executing tool: '{fn_name}' with args: {fn_args}")
                             self.ui.set_active_task(fn_name, details=str(fn_args))
-                            tool_res = await loop.run_in_executor(
-                                None,
-                                lambda: self._execute_tool_sync(fn_name, fn_args, source=source)
-                            )
+                            if vision_context and (
+                                fn_name == "screen_process"
+                                or (fn_name == "file_processor"
+                                    and _file_processor_reuses_vision(fn_args, current_file))
+                            ):
+                                tool_res = vision_context
+                                print(f"[Ultron] Reusing local vision analysis for {fn_name}.")
+                            else:
+                                tool_res = await loop.run_in_executor(
+                                    None,
+                                    lambda: self._execute_tool_sync(fn_name, fn_args, source=source)
+                                )
                             if self._interrupt_epoch != epoch:
                                 agent_run.finish("cancelled", "")
                                 return
@@ -2185,6 +2391,21 @@ class JarvisLive:
                 self._briefing_sent = True
                 tg.create_task(self._send_startup_briefing())
 
+    def _resolve_current_upload_arg(self, args: dict) -> dict:
+        out = dict(args or {})
+        try:
+            current = self.ui.current_file if getattr(self, "ui", None) is not None else None
+        except Exception:
+            current = None
+        if not current:
+            return out
+        file_path = str(out.get("file_path") or "").strip()
+        if not file_path:
+            out["file_path"] = current
+        elif not Path(file_path).expanduser().exists() and Path(file_path).name == Path(str(current)).name:
+            out["file_path"] = current
+        return out
+
     def _execute_tool_sync(self, name: str, args: dict, *, source: str = "hud",
                            _policy_checked: bool = False) -> str:
         if not isinstance(args, dict):
@@ -2389,8 +2610,8 @@ class JarvisLive:
                 return f"Vision capture error: {e}"
 
         if hasattr(self, "_action_registry") and self._action_registry.has(target_name):
-            if target_name == "file_processor" and not args.get("file_path") and self.ui.current_file:
-                args["file_path"] = self.ui.current_file
+            if target_name == "file_processor":
+                args = self._resolve_current_upload_arg(args)
             _ctx = {"player": self.ui, "speak": self.speak, "response": None, "session_memory": None}
             res = self._action_registry.run(target_name, args, _ctx)
             if (target_name == "web_search" and res
@@ -2585,25 +2806,36 @@ class JarvisLive:
             return True
         return False
 
-    async def _play_tts(self, text: str, *, on_level=None) -> None:
+    async def _play_tts(self, text: str, *, on_level=None, timeout: float | None = None) -> None:
         from core.tts import create_tts_player
         spoken = re.sub(r"https?://\S+", "", str(text or "")).strip()
         if spoken:
             text = spoken
+        if timeout is None:
+            timeout = _tts_timeout_for_text(text)
         player = create_tts_player({"tts_engine": "edgetts"})
         with self._active_tts_lock:
             self._active_tts_player = player
         try:
             loop = asyncio.get_running_loop()
             level_cb = on_level if on_level is not None else self.ui.set_audio_level
-            await loop.run_in_executor(
-                None,
-                lambda: player.speak(
-                    text,
-                    on_level=level_cb,
-                    on_reference=self._note_tts_output,
+            await asyncio.wait_for(
+                loop.run_in_executor(
+                    None,
+                    lambda: player.speak(
+                        text,
+                        on_level=level_cb,
+                        on_reference=self._note_tts_output,
+                    ),
                 ),
+                timeout=timeout,
             )
+        except asyncio.TimeoutError:
+            print(f"[Ultron] TTS timeout after {timeout:.0f}s — continuing without audio.")
+            try:
+                player.stop()
+            except Exception:
+                pass
         finally:
             with self._active_tts_lock:
                 if self._active_tts_player is player:
@@ -2918,8 +3150,8 @@ class JarvisLive:
 
             elif self._action_registry.has(name):
                 # file_processor: fall back to the currently-uploaded file when none is given
-                if name == "file_processor" and not args.get("file_path") and self.ui.current_file:
-                    args["file_path"] = self.ui.current_file
+                if name == "file_processor":
+                    args = self._resolve_current_upload_arg(args)
                 _ctx = {"player": self.ui, "speak": self.speak,
                         "response": None, "session_memory": None}
                 r = await loop.run_in_executor(None, lambda: self._action_registry.run(name, args, _ctx))

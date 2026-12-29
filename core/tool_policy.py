@@ -78,7 +78,7 @@ _READONLY_ACTIONS: dict[str, frozenset[str]] = {
     "purge_protocol": frozenset({"scan", "audit", "check", "inspect", "preview"}),
     "code_helper": frozenset({"explain", "screen_debug"}),
     "file_processor": frozenset({
-        "describe", "ocr", "analyze", "read", "extract_text", "info",
+        "describe", "ocr", "analyze", "style", "colors", "read", "extract_text", "info",
         "summarize", "translate_hint", "word_count", "to_bullet", "stats",
         "validate", "review", "explain", "transcribe", "list",
     }),

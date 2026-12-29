@@ -590,7 +590,7 @@ class EdgeTTSEngine:
                             chunk_pitch = "-15Hz"
                         return await asyncio.wait_for(
                             self._synth_chunk(c, chunk_voice, active_rate, chunk_pitch),
-                            timeout=25.0
+                            timeout=8.0
                         )
                     except Exception as ce:
                         print(f"[TTS] EdgeTTS chunk synthesis error: {ce}")
@@ -624,10 +624,19 @@ class EdgeTTSEngine:
             return
         # True offline emergency fallback only
         print("[TTS] EdgeTTS unavailable — using local speech engine.")
-        try:
-            Pyttsx3TTSEngine(rate=190).speak(clean)
-        except Exception as e2:
-            print(f"[TTS] pyttsx3 fallback error: {e2}")
+        fallback_done = threading.Event()
+
+        def _local_fallback() -> None:
+            try:
+                Pyttsx3TTSEngine(rate=190).speak(clean)
+            except Exception as e2:
+                print(f"[TTS] pyttsx3 fallback error: {e2}")
+            finally:
+                fallback_done.set()
+
+        threading.Thread(target=_local_fallback, daemon=True).start()
+        if not fallback_done.wait(min(30.0, max(10.0, len(clean) / 8.0 + 5.0))):
+            print("[TTS] pyttsx3 fallback timeout — skipping audio.")
 
 
 # ---------------------------------------------------------------------------
