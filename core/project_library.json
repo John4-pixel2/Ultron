@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-28",
+  "updated_at": "2026-12-30",
   "project_root": "/Users/johannesschreiber/PycharmProjects/PythonProject10",
   "entries": [
     {
@@ -70,6 +70,19 @@
         "health": "http://127.0.0.1:3001/api/ping"
       },
       "scripts": ["freellmapi/"]
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama (lokaler LLM-Fallback)",
+      "kind": "service",
+      "status": "active",
+      "description": "Lokaler Ollama-Server auf Port 11434 (Fallback gemma3:1b, STT/TTS-Unterstützung); Modellliste unter /api/tags.",
+      "keywords": ["ollama", "llm", "fallback", "lokal", "local", "11434", "gemma", "modelle", "tags"],
+      "url": "http://127.0.0.1:11434",
+      "urls": {
+        "local": "http://127.0.0.1:11434",
+        "health": "http://127.0.0.1:11434/api/tags"
+      }
     },
     {
       "id": "ultron-hud",

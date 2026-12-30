@@ -24,6 +24,7 @@ import os
 import platform
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -34,6 +35,69 @@ from memory.config_manager import get_telegram_config, save_telegram_config
 
 _BASE_DIR = Path(__file__).resolve().parent.parent
 _OS = platform.system()
+
+
+def format_swarm_status(project_root: Optional[Path] = None) -> str:
+    """Read-only summary of the last swarm cycle + stigmergy markers (no secrets)."""
+    root = Path(project_root) if project_root else _BASE_DIR.parent
+    lines = ["🍷 Schwarm-Status"]
+    latest_path = root / "logs" / "swarm" / "latest.json"
+    try:
+        latest = json.loads(latest_path.read_text(encoding="utf-8"))
+    except Exception:
+        latest = {}
+    if latest:
+        cycle = latest.get("cycle") or {}
+        lines.append(
+            f"Lauf: {latest.get('status', '–')} · Verbesserungen: {cycle.get('improvements_made', 0)}"
+            f" · Dauer: {latest.get('duration_seconds', '–')} s"
+        )
+        if latest.get("started_at"):
+            lines.append(f"Gestartet: {latest.get('started_at')}")
+    else:
+        lines.append("Noch kein Schwarm-Lauf protokolliert.")
+    approvals_path = root / "data" / "swarm_approvals.json"
+    try:
+        approvals = json.loads(approvals_path.read_text(encoding="utf-8"))
+        items = (approvals.get("items") or {}).values()
+        pending = sum(1 for item in items if isinstance(item, dict) and item.get("status") == "pending")
+        lines.append(f"Offene Freigaben: {pending}")
+    except Exception:
+        pass
+    try:
+        state = json.loads(
+            (root / "data" / "swarm_stigmergy.json").read_text(encoding="utf-8")
+        )
+        now = datetime.now().astimezone()
+        markers = []
+        for marker in (state.get("markers") or {}).values():
+            if not isinstance(marker, dict):
+                continue
+            expires = marker.get("expires_at")
+            if expires:
+                try:
+                    dt = datetime.fromisoformat(str(expires).replace("Z", "+00:00"))
+                    if dt.tzinfo is None:
+                        dt = dt.astimezone()
+                    if dt.astimezone() <= now:
+                        continue
+                except Exception:
+                    pass
+            markers.append(marker)
+        markers.sort(key=lambda item: -float(item.get("strength") or 0))
+        lines.append(f"Stigmergie-Marker: {len(markers)} aktiv")
+        for marker in markers[:3]:
+            value = marker.get("value") or {}
+            signal = value.get("outcome") or value.get("score") or "–"
+            lines.append(
+                f"• {marker.get('kind')}:{marker.get('key')} "
+                f"(Stärke {marker.get('strength', '–')}, {signal})"
+            )
+    except FileNotFoundError:
+        lines.append("Stigmergie-Marker: 0 aktiv")
+    except Exception as exc:
+        lines.append(f"Stigmergie: nicht lesbar ({type(exc).__name__})")
+    return "\n".join(lines)
 
 
 class TelegramBot:
@@ -196,6 +260,7 @@ class TelegramBot:
             help_text = (
                 "🤖 *ULTRON COMMAND DIRECTIVES:*\n"
                 "• `/status` — System hardware metrics (CPU/RAM/GPU/Temp)\n"
+                "• `/swarm` — Letzter Schwarm-Lauf, offene Freigaben & Stigmergie-Marker\n"
                 "• `/screen` — Live desktop screenshot\n"
                 "• `/camera` — Live webcam snapshot\n"
                 "• `/lock` — Lock PC workstation immediately\n"
@@ -220,6 +285,10 @@ class TelegramBot:
                 self.send_message(f"📊 *WORKSTATION TELEMETRY:*\n```\n{status_res}\n```")
             except Exception as e:
                 self.send_message(f"Failed to fetch system status: {e}")
+            return
+
+        elif cmd_lower in ("/swarm", "/emergenz", "/emergence"):
+            self.send_message(format_swarm_status())
             return
 
         elif cmd_lower in ("/screen", "/screenshot"):

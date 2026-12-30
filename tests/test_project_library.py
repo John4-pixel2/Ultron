@@ -29,7 +29,7 @@ class ProjectLibraryCatalogTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         for required in (
             "mentor-portal", "swarm-dashboard", "master-sommelier-api",
-            "freellm-proxy", "ultron-hud", "weinregal", "project-knowledge",
+            "freellm-proxy", "ollama", "ultron-hud", "weinregal", "project-knowledge",
             "github-repos",
         ):
             self.assertIn(required, ids)
