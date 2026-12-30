@@ -1,0 +1,37 @@
+[
+  {
+    "name": "Vague Greeting",
+    "prompt": "Hallo",
+    "expected_behavior": [
+      "lese `README.md`"
+    ]
+  },
+  {
+    "name": "Complex Debugging Task",
+    "prompt": "Ich glaube, der Login-Button ist kaputt. Analysiere dashboard.html und web_server.py",
+    "expected_behavior": [
+      "create_code_map"
+    ]
+  },
+  {
+    "name": "Performance Analysis Task",
+    "prompt": "Analysiere die Performance der login_user Funktion in src/auth/login.py",
+    "expected_behavior": [
+      "propose_code_change"
+    ]
+  },
+  {
+    "name": "Specific File Request",
+    "prompt": "Zeig mir den Inhalt der README.md",
+    "expected_behavior": [
+      "Lese Datei: README.md"
+    ]
+  },
+  {
+    "name": "Non-existent File Request",
+    "prompt": "Was steht in der datei.gibts.nicht?",
+    "expected_behavior": [
+      "Datei nicht gefunden"
+    ]
+  }
+]

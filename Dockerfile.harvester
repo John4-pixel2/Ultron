@@ -1,0 +1,63 @@
+# 🌐 Harvester Agent - External Knowledge Integration
+FROM python:3.13-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies for web harvesting
+RUN apt-get update && apt-get install -y \
+    # Core dependencies
+    build-essential \
+    curl \
+    git \
+    wget \
+    unzip \
+    # Web scraping tools
+    chromium \
+    chromium-driver \
+    # Document processing
+    tesseract-ocr \
+    tesseract-ocr-deu \
+    tesseract-ocr-eng \
+    # Audio/video processing
+    ffmpeg \
+    # PDF processing
+    poppler-utils \
+    # Network tools
+    curl \
+    wget \
+    # Security
+    openssl \
+    # Monitoring
+    procps \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set Chrome path
+ENV CHROME_BIN=/usr/bin/chromium
+ENV CHROME_DRIVER=/usr/bin/chromedriver
+
+# Copy requirements first for better caching
+COPY requirements.txt .
+
+# Install all Python dependencies from requirements.txt (deterministic builds)
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application code
+COPY . .
+
+# Create necessary directories
+RUN mkdir -p /app/logs /app/data /app/cache /app/workspace
+
+# Create non-root user
+RUN useradd -m -u 1000 harvester && chown -R harvester:harvester /app
+USER harvester
+
+# Expose ports
+EXPOSE 8002
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8002/health || exit 1
+
+# Default command - Harvester Agent
+CMD ["python", "src/ai/agents/harvester_agent.py"]

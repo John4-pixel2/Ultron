@@ -1,0 +1,76 @@
+# Master Sommelier Enhanced System - Production Requirements
+# Python 3.9+
+
+# FastAPI & ASGI Server
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+python-multipart==0.0.6
+pydantic==2.5.3
+
+# Authentication & Security
+pyjwt==2.8.0
+cryptography==42.0.0
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# Database & ORM
+asyncpg==0.29.0
+sqlalchemy==2.0.25
+alembic==1.13.1
+
+# Supabase Client
+supabase==2.3.4
+postgrest==0.13.2
+
+# AI & Machine Learning
+openai==1.10.0
+anthropic==0.18.0
+langchain==0.1.5
+langchain-community==0.0.20
+
+# Async & Concurrency
+asyncio==3.4.3
+aiohttp==3.9.1
+httpx==0.25.2
+
+# Data Processing
+pandas==2.2.0
+numpy==1.26.3
+
+# Visualization & Dashboard
+plotly==5.18.0
+streamlit==1.30.0
+
+# Testing
+pytest==7.4.4
+pytest-asyncio==0.23.3
+pytest-cov==4.1.0
+httpx==0.25.2  # For FastAPI testing
+
+# Code Quality
+black==23.12.1
+flake8==7.0.0
+mypy==1.8.0
+pylint==3.0.3
+
+# Logging & Monitoring
+structlog==24.1.0
+python-json-logger==2.0.7
+
+# Utilities
+python-dotenv==1.0.0
+pyyaml==6.0.1
+click==8.1.7
+rich==13.7.0
+
+# Docker Support
+gunicorn==21.2.0
+
+# Rate Limiting
+slowapi==0.1.9
+
+# Date & Time
+python-dateutil==2.8.2
+
+# Environment Variables
+pydantic-settings==2.1.0

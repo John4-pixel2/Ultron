@@ -1,0 +1,106 @@
+# 🔍 Masterschool Automation Service
+FROM python:3.13-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies for Masterschool automation
+RUN apt-get update && apt-get install -y \
+    # Core dependencies
+    build-essential \
+    curl \
+    git \
+    wget \
+    unzip \
+    # Browser automation
+    chromium \
+    chromium-driver \
+    # OCR for content extraction
+    tesseract-ocr \
+    tesseract-ocr-deu \
+    tesseract-ocr-eng \
+    # Computer Vision for layout analysis
+    libgl1-mesa-glx \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    libgomp1 \
+    # PDF processing
+    poppler-utils \
+    # Monitoring
+    procps \
+    # Network tools
+    net-tools \
+    iputils-ping \
+    # Security
+    openssl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set Chrome path
+ENV CHROME_BIN=/usr/bin/chromium
+ENV CHROME_DRIVER=/usr/bin/chromedriver
+
+# Copy requirements
+COPY requirements.txt .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Install Masterschool-specific packages
+RUN pip install --no-cache-dir \
+    # Browser automation
+    selenium \
+    webdriver-manager \
+    # Computer Vision
+    opencv-python \
+    pytesseract \
+    # OCR
+    easyocr \
+    # Image processing
+    pillow \
+    numpy \
+    # Data processing
+    pandas \
+    # Async processing
+    aiohttp \
+    aiofiles \
+    # API framework
+    fastapi \
+    uvicorn \
+    # Database
+    supabase \
+    psycopg2-binary \
+    # Monitoring
+    prometheus-client \
+    # Authentication
+    python-jose \
+    # Logging
+    structlog \
+    # Configuration
+    python-dotenv \
+    # Machine Learning for pattern recognition
+    torch \
+    transformers \
+    # Vector database
+    weaviate-client
+
+# Copy application code
+COPY . .
+
+# Create necessary directories
+RUN mkdir -p /app/logs /app/data /app/models /app/workspace /app/screenshots
+
+# Create non-root user
+RUN useradd -m -u 1000 masterschool_agent && chown -R masterschool_agent:masterschool_agent /app
+USER masterschool_agent
+
+# Expose ports
+EXPOSE 8006
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8006/health || exit 1
+
+# Default command - Masterschool Automation Service
+CMD ["python", "src/ai/services/masterschool_automation.py"]

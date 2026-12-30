@@ -1,0 +1,48 @@
+<!-- This partial contains the input form for the AI chat. -->
+<form id="ai-chat-form"
+      hx-post="/ai/chat"
+      hx-target="#ai-chat-history"
+      hx-swap="beforeend"
+      hx-indicator="#ai-thinking-indicator"
+      class="w-full">
+    <div class="flex items-center border border-gray-300 rounded-lg overflow-hidden">
+        <input id="chat-input"
+               name="user_prompt"
+               type="text"
+               class="flex-grow p-3 border-0 focus:ring-0"
+               placeholder="Ask the AI assistant..."
+               autocomplete="off">
+        <button id="chat-submit-button" type="submit"
+                class="p-3 bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+            <!-- ENHANCED: Right-pointing triangle icon as requested -->
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6">
+              <path d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
+            </svg>
+        </button>
+    </div>
+</form>
+
+<script>
+    // This script ensures the submit button is disabled when the input is empty,
+    // preventing accidental submissions.
+    const chatInput = document.getElementById('chat-input');
+    const submitButton = document.getElementById('chat-submit-button');
+
+    function toggleButtonState() {
+        // Disable the button if the input is empty or contains only whitespace
+        submitButton.disabled = chatInput.value.trim() === '';
+    }
+
+    // Check state when this partial is loaded
+    toggleButtonState();
+    // Add event listener to check on every input change
+    chatInput.addEventListener('input', toggleButtonState);
+
+    // Also, re-check after a form submission clears the input
+    document.body.addEventListener('htmx:afterOnLoad', function(evt) {
+        if (evt.detail.elt.id === 'ai-chat-form') {
+            // The input is cleared by another script, so we just need to re-disable the button
+            toggleButtonState();
+        }
+    });
+</script>

@@ -1,0 +1,23 @@
+
+🔧 GEMINI TROUBLESHOOTING
+========================
+
+❌ Problem: "ImportError: No module named 'google'"
+Lösung: pip install google-genai
+
+❌ Problem: "API Key not working"
+Lösung:
+• Key neu von https://aistudio.google.com/app/apikey holen
+• Sicherstellen dass Key mit "AIza" beginnt
+• export GOOGLE_API_KEY=neuer_key
+
+❌ Problem: "Permission denied"
+Lösung: Google AI Studio API aktivieren
+
+❌ Problem: "Rate limit exceeded"
+Lösung: Warten oder Free Tier Limits prüfen
+
+✅ WORKING SETUP:
+source venv_deepagents/bin/activate
+export GOOGLE_API_KEY=AIzaDeinKey
+python3 test_gemini_simple.py

@@ -1,0 +1,4 @@
+requests
+streamlit
+supabase>=1.0,<2.0
+python-dotenv

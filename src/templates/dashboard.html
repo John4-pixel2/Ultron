@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mission Control Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="/static/css/styles.css" rel="stylesheet">
+</head>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mission Control Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.2/dist/vis-network.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/vis-network@9.1.2/dist/dist/vis-network.min.css" rel="stylesheet"/>
+    <!-- Debug Tools -->
+    <style>
+        #debug-panel {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 15px;
+            z-index: 10000;
+            max-width: 300px;
+            max-height: 80vh;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        #debug-toggle {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 10001;
+            padding: 8px 12px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .debug-control {
+            margin: 5px 0;
+        }
+        .debug-label {
+            display: block;
+            margin-bottom: 3px;
+            font-weight: bold;
+        }
+    </style>
+    <style>
+        .goal-card {
+            transition: all 0.3s ease;
+        }
+        .goal-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+        .progress-bar {
+            height: 0.5rem;
+            transition: width 0.6s ease;
+        }
+        .priority-critical { border-left: 4px solid #EF4444; }
+        .priority-high { border-left: 4px solid #F59E0B; }
+        .priority-medium { border-left: 4px solid #3B82F6; }
+        .priority-low { border-left: 4px solid #10B981; }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-lg shadow-xl">
+            <div class="flex items-center space-x-4">
+                <div class="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                <span>Loading...</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Error Toast -->
+    <div id="errorToast" class="fixed top-4 right-4 bg-red-500 text-white px-6 py-3 rounded-lg shadow-lg transform translate-x-full transition-transform duration-300 z-50">
+        <div class="flex items-center">
+            <i class="fas fa-exclamation-circle mr-2"></i>
+            <span id="errorMessage">An error occurred</span>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-white shadow">
+        <div class="container mx-auto px-4 py-8">
+        <div class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-800">Mission Control Dashboard</h1>
+                <p class="text-gray-600 mt-2">Track and manage your goals and progress</p>
+            </div>
+            <button id="refreshBtn" class="btn btn-primary flex items-center" data-tooltip="Refresh dashboard data">
+                <i class="fas fa-sync-alt mr-2"></i> Refresh
+            </button>
+        </div>
+            <header class="mb-8">
+                <div class="flex justify-between items-center">
+                    <h1 class="text-3xl font-bold text-gray-800">Mission Control Dashboard</h1>
+                    <button id="refreshBtn" class="btn btn-primary" data-tooltip="Refresh data">
+                        <i class="fas fa-sync-alt mr-2"></i>Refresh
+                    </button>
+                </div>
+                <p class="text-gray-600 mt-2">Track and manage your project goals and progress</p>
+            </header>
+        </div>
+    </header>
+
+    <!-- Stats -->
+    <div class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <!-- Total Goals -->
+            <div class="bg-white overflow-hidden shadow rounded-lg">
+                <div class="px-4 py-5 sm:p-6">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0 bg-indigo-500 rounded-md p-3">
+                            <i class="fas fa-bullseye text-white text-xl"></i>
+                        </div>
+                        <div class="ml-5 w-0 flex-1">
+                            <dl>
+                                <dt class="text-sm font-medium text-gray-500 truncate">
+                                    Total Goals
+                                </dt>
+                                <dd class="flex items-baseline">
+                                    <div class="text-2xl font-semibold text-gray-900">
+                                        {{ total_goals }}
+                                    </div>
+                                </dd>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- In Progress -->
+            <div class="bg-white overflow-hidden shadow rounded-lg">
+                <div class="px-4 py-5 sm:p-6">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0 bg-yellow-500 rounded-md p-3">
+                            <i class="fas fa-tasks text-white text-xl"></i>
+                        </div>
+                        <div class="ml-5 w-0 flex-1">
+                            <dl>
+                                <dt class="text-sm font-medium text-gray-500 truncate">
+                                    In Progress
+                                </dt>
+                                <dd class="flex items-baseline">
+                                    <div class="text-2xl font-semibold text-gray-900">
+                                        {{ in_progress_goals }}
+                                    </div>
+                                </dd>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Completed -->
+            <div class="bg-white overflow-hidden shadow rounded-lg">
+                <div class="px-4 py-5 sm:p-6">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0 bg-green-500 rounded-md p-3">
+                            <i class="fas fa-check-circle text-white text-xl"></i>
+                        </div>
+                        <div class="ml-5 w-0 flex-1">
+                            <dl>
+                                <dt class="text-sm font-medium text-gray-500 truncate">
+                                    Completed
+                                </dt>
+                                <dd class="flex items-baseline">
+                                    <div class="text-2xl font-semibold text-gray-900">
+                                        {{ completed_goals }}
+                                    </div>
+                                </dd>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Blocked -->
+            <div class="bg-white overflow-hidden shadow rounded-lg">
+                <div class="px-4 py-5 sm:p-6">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0 bg-red-500 rounded-md p-3">
+                            <i class="fas fa-exclamation-triangle text-white text-xl"></i>
+                        </div>
+                        <div class="ml-5 w-0 flex-1">
+                            <dl>
+                                <dt class="text-sm font-medium text-gray-500 truncate">
+                                    Blocked
+                                </dt>
+                                <dd class="flex items-baseline">
+                                    <div class="text-2xl font-semibold text-gray-900">
+                                        {{ blocked_goals }}
+                                    </div>
+                                </dd>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+        <!-- Progress and Visualization Tabs -->
+        <div class="mb-8 bg-white p-6 rounded-lg shadow">
+            <div class="border-b border-gray-200 mb-6">
+                <nav class="flex -mb-px space-x-8">
+                    <button onclick="showTab('overview')" id="overview-tab" class="tab-button active">
+                        Overview
+                    </button>
+                    <button onclick="showTab('graph')" id="graph-tab" class="tab-button">
+                        Goal Network
+                    </button>
+                    <button onclick="showTab('analytics')" id="analytics-tab" class="tab-button">
+                        Analytics
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Overview Tab -->
+            <div id="overview-tab-content" class="tab-content">
+            <h2 class="text-xl font-semibold mb-4">Project Progress</h2>
+            <div class="mb-4">
+                <div class="flex justify-between mb-1">
+                    <span class="text-sm font-medium">Overall Progress</span>
+                    <span class="text-sm font-medium" id="overallProgress">0%</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                    <div id="overallProgressBar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="p-4 bg-green-50 rounded-lg">
+                    <div class="text-2xl font-bold text-green-600" id="completedCount">0</div>
+                    <div class="text-sm text-gray-600">Completed</div>
+                </div>
+                <div class="p-4 bg-blue-50 rounded-lg">
+                    <div class="text-2xl font-bold text-blue-600" id="inProgressCount">0</div>
+                    <div class="text-sm text-gray-600">In Progress</div>
+                </div>
+                <div class="p-4 bg-yellow-50 rounded-lg">
+                    <div class="text-2xl font-bold text-yellow-600" id="pendingCount">0</div>
+                    <div class="text-sm text-gray-600">Pending</div>
+                </div>
+                <div class="p-4 bg-red-50 rounded-lg">
+                    <div class="text-2xl font-bold text-red-600" id="blockedCount">0</div>
+                    <div class="text-sm text-gray-600">Blocked</div>
+                </div>
+            </div>
+        </div>
+        <!-- Goals Grid -->
+        <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {% for goal in goals %}
+            <div class="goal-card bg-white overflow-hidden shadow rounded-lg border-l-4
+                        {% if goal.priority == 'CRITICAL' %}priority-critical
+                        {% elif goal.priority == 'HIGH' %}priority-high
+                        {% elif goal.priority == 'MEDIUM' %}priority-medium
+                        {% else %}priority-low{% endif %}">
+                <div class="bg-white rounded-lg shadow-md overflow-hidden mb-4 clickable-row" data-goal-id="{{ goal.id }}" transition-all duration-300 hover:shadow-lg">
+                    <div class="p-6">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <div class="flex items-center">
+                                    <h3 class="text-xl font-bold text-gray-800 mr-3">{{ goal.title }}</h3>
+                                    <span class="px-2 py-1 rounded-full text-xs font-medium
+                                        {% if goal.status == 'completed' %}bg-green-100 text-green-800
+                                        {% elif goal.status == 'in_progress' %}bg-yellow-100 text-yellow-800
+                                        {% elif goal.status == 'blocked' %}bg-red-100 text-red-800
+                                        {% else %}bg-gray-100 text-gray-800{% endif %}">
+                                        {{ goal.status.replace('_', ' ') | upper }}
+                                    </span>
+                                </div>
+                                <p class="text-gray-600 mt-2">{{ goal.description }}</p>
+                                <div class="flex items-center mt-2 text-sm text-gray-500">
+                                    <span class="mr-4">
+                                        <i class="fas fa-flag"></i> Priority: {{ goal.priority }}
+                                    </span>
+                                    <span>
+                                        <i class="far fa-clock"></i> Last updated:
+                                        <span class="last-updated" data-timestamp="{{ goal.last_updated }}"></span>
+                                    </span>
+                                </div>
+                            </div>
+                            <button onclick="toggleGoalDetails('{{ goal.id }}')" class="text-gray-500 hover:text-gray-700" data-tooltip="Toggle details">
+                                <i class="fas fa-chevron-down transition-transform duration-300" :id="'chevron-{{ goal.id }}'"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Collapsible Details -->
+                    <div class="border-t border-gray-100 px-6 py-4 bg-gray-50 hidden" id="details-{{ goal.id }}">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <h4 class="font-semibold text-gray-700 mb-2">Details</h4>
+                                <p class="text-sm text-gray-600">{{ goal.details if goal.details else 'No additional details available.' }}</p>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-gray-700 mb-2">Progress</h4>
+                                <div class="w-full bg-gray-200 rounded-full h-2.5 relative">
+                                    <div class="absolute top-0 left-0 h-full bg-blue-100 rounded-full" style="width: {{ goal.progress }}%;"></div>
+                                    <div class="h-2.5 rounded-full progress-bar
+                                        {% if goal.progress < 30 %}bg-red-500
+                                        {% elif goal.progress < 70 %}bg-yellow-500
+                                        {% else %}bg-green-500{% endif %}"
+                                        style="width: {{ goal.progress }}%; transition: width 0.5s ease;"
+                                        data-tooltip="{{ goal.progress }}% complete">
+                                    </div>
+                                    <div class="absolute top-0 right-0 h-full flex items-center pr-2 text-xs text-gray-600">
+                                        {{ goal.progress }}%
+                                    </div>
+                                </div>
+                                <span class="progress-value text-xs text-gray-600 ml-2">{{ goal.progress }}%</span>
+                                <p class="text-sm text-gray-600 mt-1">{{ goal.progress }}% complete</p>
+
+                                <div class="mt-4">
+                                    <h4 class="font-semibold text-gray-700 mb-2">Key Metrics</h4>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div class="text-sm">
+                                            <span class="font-medium">Start Date:</span>
+                                            <span class="text-gray-600">{{ goal.start_date if goal.start_date else 'Not set' }}</span>
+                                        </div>
+                                        <div class="text-sm">
+                                            <span class="font-medium">Target Date:</span>
+                                            <span class="text-gray-600">{{ goal.target_date if goal.target_date else 'Not set' }}</span>
+                                        </div>
+                                        <div class="text-sm">
+                                            <span class="font-medium">Dependencies:</span>
+                                            <span class="text-gray-600">{{ goal.dependencies|length if goal.dependencies else 0 }}</span>
+                                        </div>
+                                        <div class="text-sm">
+                                            <span class="font-medium">Tasks:</span>
+                                            <span class="text-gray-600">{{ goal.tasks|length if goal.tasks else 0 }} total</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <span>{{ "%.0f"|format(goal.progress) }}%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div class="bg-indigo-600 h-2 rounded-full" style="width: {{ goal.progress }}%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Metadata -->
+                    <div class="mt-4 flex items-center justify-between text-sm text-gray-500">
+                        <div class="flex items-center">
+                            <i class="fas fa-flag text-gray-400 mr-1"></i>
+                            <span>{{ goal.priority|title }}</span>
+                        </div>
+                        <div>
+                            <span class="last-updated" data-timestamp="{{ goal.last_updated }}"></span>
+                        </div>
+                    </div>
+
+                    {% if goal.is_blocked %}
+                    <div class="mt-3 p-2 bg-red-50 rounded-md text-sm text-red-700">
+                        <i class="fas fa-exclamation-circle mr-1"></i>
+                        Blocked by:
+                        {% for dep in goal.blocked_by %}
+                        <span class="font-medium">{{ dep }}</span>{% if not loop.last %}, {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </main>
+
+    <script>
+        // Format date in a user-friendly way
+        function formatDate(dateStr) {
+            if (!dateStr) return 'N/A';
+            const date = new Date(dateStr);
+            return date.toLocaleString('en-US', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        // Toggle goal details section
+        function toggleGoalDetails(goalId) {
+            const detailsElement = document.getElementById(`details-${goalId}`);
+            const chevron = document.getElementById(`chevron-${goalId}`);
+
+            if (detailsElement.classList.contains('hidden')) {
+                detailsElement.classList.remove('hidden');
+                chevron.classList.add('transform', 'rotate-180');
+
+                // Lazy load additional data if needed
+                loadGoalDetails(goalId);
+            } else {
+                detailsElement.classList.add('hidden');
+                chevron.classList.remove('transform', 'rotate-180');
+            }
+        }
+
+        // Load additional goal details via AJAX
+        async function loadGoalDetails(goalId) {
+            const detailsElement = document.getElementById(`details-${goalId}`);
+
+            // Only load if we haven't already loaded the details
+            if (detailsElement.dataset.loaded !== 'true') {
+                try {
+                    const response = await fetch(`/api/goals/${goalId}/details`);
+                    if (response.ok) {
+                        const data = await response.json();
+                        updateGoalDetails(goalId, data);
+                        detailsElement.dataset.loaded = 'true';
+                    }
+                } catch (error) {
+                    console.error('Error loading goal details:', error);
+                }
+            }
+        }
+
+        // Update the UI with additional goal details
+        function updateGoalDetails(goalId, data) {
+            // This function would update the details section with the fetched data
+            // Implementation depends on your data structure
+            console.log(`Updating details for goal ${goalId}:`, data);
+        }
+
+        // Initialize the dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            // Format all dates
+            document.querySelectorAll('.last-updated').forEach(el => {
+                const timestamp = el.dataset.timestamp;
+                if (timestamp) {
+                    el.textContent = formatDate(timestamp);
+                }
+            });
+
+            // Add click handlers for all goal cards
+            document.querySelectorAll('.goal-card').forEach(card => {
+                const toggleBtn = card.querySelector('[data-toggle-details]');
+                if (toggleBtn) {
+                    const goalId = toggleBtn.dataset.goalId;
+                    toggleBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        toggleGoalDetails(goalId);
+                    });
+                }
+            });
+
+            console.log('Enhanced dashboard initialized');
+        });
+    </script>
+    <script>
+        // Show loading state
+        function showLoading() {
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+        }
+
+        // Hide loading state
+        function hideLoading() {
+            document.getElementById('loadingOverlay').classList.add('hidden');
+        }
+
+        // Show error message
+        function showError(message) {
+            const toast = document.getElementById('errorToast');
+            document.getElementById('errorMessage').textContent = message;
+            toast.classList.remove('translate-x-full');
+            setTimeout(() => {
+                toast.classList.add('translate-x-full');
+            }, 5000);
+        }
+
+        // Toggle goal details
+        function toggleGoalDetails(goalId) {
+            const details = document.getElementById(`details-${goalId}`);
+            const chevron = document.getElementById(`chevron-${goalId}`);
+            details.classList.toggle('hidden');
+            chevron.classList.toggle('rotate-180');
+        }
+
+        // Initialize tooltips
+        function initTooltips() {
+            const tooltipElements = document.querySelectorAll('[data-tooltip]');
+            tooltipElements.forEach(el => {
+                el.addEventListener('mouseenter', (e) => {
+                    // Tooltip is handled by CSS
+                });
+            });
+        }
+
+        // Format dates
+        function formatDates() {
+            document.querySelectorAll('.last-updated').forEach(el => {
+                if (el.dataset.timestamp) {
+                    const date = new Date(el.dataset.timestamp);
+                    el.textContent = date.toLocaleString();
+                }
+            });
+        }
+
+        // Calculate and update progress metrics
+        function updateProgressMetrics() {
+            const goals = document.querySelectorAll('.goal-card');
+            let totalProgress = 0;
+            let completed = 0;
+            let inProgress = 0;
+            let pending = 0;
+            let blocked = 0;
+
+            goals.forEach(goal => {
+                const status = goal.querySelector('.status-badge').textContent.trim().toLowerCase();
+                const progress = parseInt(goal.querySelector('.progress-value').textContent) || 0;
+
+                totalProgress += progress;
+
+                if (status.includes('completed')) completed++;
+                else if (status.includes('progress')) inProgress++;
+                else if (status.includes('blocked')) blocked++;
+                else pending++;
+            });
+
+            // Update UI
+            const totalGoals = Math.max(goals.length, 1);
+            const avgProgress = Math.round(totalProgress / totalGoals);
+
+            document.getElementById('overallProgress').textContent = `${avgProgress}%`;
+            document.getElementById('overallProgressBar').style.width = `${avgProgress}%`;
+
+            document.getElementById('completedCount').textContent = completed;
+            document.getElementById('inProgressCount').textContent = inProgress;
+            document.getElementById('pendingCount').textContent = pending;
+            document.getElementById('blockedCount').textContent = blocked;
+
+            // Update progress bar color based on completion
+            const progressBar = document.getElementById('overallProgressBar');
+            progressBar.className = 'h-2.5 rounded-full transition-all duration-500 ' +
+                (avgProgress < 30 ? 'bg-red-500' :
+                 avgProgress < 70 ? 'bg-yellow-500' : 'bg-green-500');
+        }
+
+        // Tab Management
+        function showTab(tabName) {
+            // Hide all tab contents
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.add('hidden');
+            });
+            // Deactivate all tab buttons
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active', 'border-blue-500', 'text-blue-600');
+                btn.classList.add('text-gray-500', 'border-transparent');
+            });
+
+            // Show selected tab
+            document.getElementById(`${tabName}-tab-content`).classList.remove('hidden');
+            document.getElementById(`${tabName}-tab`).classList.add('active', 'border-blue-500', 'text-blue-600');
+
+            // Initialize specific tab content if needed
+            if (tabName === 'graph') {
+                initializeGoalNetwork();
+            } else if (tabName === 'analytics') {
+                initializeCharts();
+            }
+        }
+
+        // Initialize goal network visualization
+        function initializeGoalNetwork() {
+            const container = document.getElementById('goalNetwork');
+            if (!container) return;
+
+            // Sample data - replace with actual goal data
+            const nodes = new vis.DataSet([
+                { id: 1, label: 'Core Infrastructure', group: 'in-progress', title: 'Progress: 30%' },
+                { id: 2, label: 'API Development', group: 'pending' },
+                { id: 3, label: 'Database Setup', group: 'completed' },
+                { id: 4, label: 'Authentication', group: 'pending' },
+                { id: 5, label: 'Frontend', group: 'blocked' },
+            ]);
+
+            const edges = new vis.DataSet([
+                { from: 1, to: 2, arrows: 'to' },
+                { from: 1, to: 3, arrows: 'to' },
+                { from: 2, to: 4, arrows: 'to' },
+                { from: 3, to: 5, arrows: 'to' },
+                { from: 4, to: 5, arrows: 'to' },
+            ]);
+
+            const data = {
+                nodes: nodes,
+                edges: edges
+            };
+
+            const options = {
+                nodes: {
+                    shape: 'box',
+                    margin: 10,
+                    widthConstraint: {
+                        maximum: 200
+                    },
+                    font: {
+                        size: 12
+                    }
+                },
+                edges: {
+                    smooth: true,
+                    arrows: {
+                        to: { enabled: true, scaleFactor: 0.5 }
+                    }
+                },
+                groups: {
+                    'completed': {
+                        color: { background: '#d1fae5', border: '#10b981' },
+                        borderWidth: 2
+                    },
+                    'in-progress': {
+                        color: { background: '#fef3c7', border: '#f59e0b' },
+                        borderWidth: 2
+                    },
+                    'pending': {
+                        color: { background: '#e0f2fe', border: '#0ea5e9' },
+                        borderWidth: 2
+                    },
+                    'blocked': {
+                        color: { background: '#fee2e2', border: '#ef4444' },
+                        borderWidth: 2
+                    }
+                },
+                physics: {
+                    hierarchical: {
+                        direction: 'LR',
+                        sortMethod: 'directed'
+                    }
+                }
+            };
+
+            new vis.Network(container, data, options);
+        }
+
+        // Initialize charts
+        function initializeCharts() {
+            // Progress over time chart
+            const progressCtx = document.getElementById('progressChart');
+            if (progressCtx) {
+                new Chart(progressCtx, {
+                    type: 'line',
+                    data: {
+                        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                        datasets: [{
+                            label: 'Overall Progress',
+                            data: [10, 25, 35, 45, 60, 75],
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            tension: 0.3,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { mode: 'index', intersect: false }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                ticks: { callback: value => `${value}%` }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Status distribution chart
+            const statusCtx = document.getElementById('statusChart');
+            if (statusCtx) {
+                new Chart(statusCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Completed', 'In Progress', 'Pending', 'Blocked'],
+                        datasets: [{
+                            data: [3, 5, 2, 1],
+                            backgroundColor: [
+                                '#10b981',
+                                '#f59e0b',
+                                '#0ea5e9',
+                                '#ef4444'
+                            ]
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: { position: 'right' }
+                        },
+                        cutout: '70%'
+                    }
+                });
+            }
+        }
+
+        // Initialize the dashboard
+        document.addEventListener('DOMContentLoaded', () => {
+            // Show default tab
+            showTab('overview');
+
+            // Initialize tooltips
+            tippy('[data-tooltip]', {
+                content: (reference) => reference.getAttribute('data-tooltip'),
+                placement: 'top',
+                theme: 'light',
+                animation: 'scale',
+                arrow: true,
+                delay: [100, 200]
+            });
+            // Initial progress calculation
+            updateProgressMetrics();
+
+            // Set up MutationObserver to watch for goal status changes
+            const observer = new MutationObserver(updateProgressMetrics);
+            document.querySelectorAll('.goal-card').forEach(card => {
+                observer.observe(card, {
+                    attributes: true,
+                    childList: true,
+                    subtree: true
+                });
+            });
+            initTooltips();
+            formatDates();
+
+            // Refresh button
+            document.getElementById('refreshBtn').addEventListener('click', () => {
+                showLoading();
+                window.location.reload();
+            });
+
+            // Handle clickable rows
+            document.querySelectorAll('.clickable-row').forEach(row => {
+                row.addEventListener('click', (e) => {
+                    // Prevent if clicking on a button or link
+                    if (e.target.tagName === 'BUTTON' || e.target.tagName === 'A' || e.target.closest('button, a')) {
+                        return;
+                    }
+                    const goalId = row.dataset.goalId;
+                    if (goalId) {
+                        toggleGoalDetails(goalId);
+                    }
+                });
+            });
+        });
+    </div>
+
+    <!-- Debug Panel -->
+    <button id="debug-toggle" onclick="toggleDebug()">Toggle Debug</button>
+    <div id="debug-panel" style="display: none;">
+        <h3 class="font-bold mb-2">Debug Panel</h3>
+
+        <div class="debug-control">
+            <label class="debug-label">Visual Guides</label>
+            <button onclick="toggleGrid()" class="btn btn-sm btn-secondary">Toggle Grid</button>
+            <button onclick="toggleOutlines()" class="btn btn-sm btn-secondary">Toggle Outlines</button>
+        </div>
+
+        <div class="debug-control">
+            <label class="debug-label">Element Info</label>
+            <div id="hover-info" class="p-2 bg-gray-100 rounded text-xs">
+                Hover over elements to see details
+            </div>
+        </div>
+
+        <div class="debug-control">
+            <label class="debug-label">Screen Size</label>
+            <div id="screen-size" class="text-xs"></div>
+        </div>
+
+        <div class="debug-control">
+            <label class="debug-label">Active Element</label>
+            <div id="active-element" class="text-xs truncate">-</div>
+        </div>
+    </div>
+
+    <div class="grid-overlay"></div>
+
+    <script>
+        // Debug panel state
+        let debugEnabled = false;
+        let gridVisible = false;
+        let outlinesVisible = false;
+
+        // Toggle debug panel
+        function toggleDebug() {
+            const panel = document.getElementById('debug-panel');
+            debugEnabled = !debugEnabled;
+            panel.style.display = debugEnabled ? 'block' : 'none';
+            updateScreenSize();
+        }
+
+        // Toggle grid overlay
+        function toggleGrid() {
+            gridVisible = !gridVisible;
+            document.querySelector('.grid-overlay').style.display = gridVisible ? 'block' : 'none';
+        }
+
+        // Toggle element outlines
+        function toggleOutlines() {
+            outlinesVisible = !outlinesVisible;
+            document.documentElement.style.setProperty('--debug-outline', outlinesVisible ? '1px' : '0px');
+            document.body.classList.toggle('debug', outlinesVisible);
+        }
+
+        // Update screen size info
+        function updateScreenSize() {
+            const sizeEl = document.getElementById('screen-size');
+            if (sizeEl) {
+                sizeEl.textContent = `${window.innerWidth} × ${window.innerHeight}px`;
+            }
+        }
+
+        // Track mouse movement for element inspection
+        document.addEventListener('mousemove', (e) => {
+            if (!debugEnabled) return;
+
+            const hovered = document.elementFromPoint(e.clientX, e.clientY);
+            const infoEl = document.getElementById('hover-info');
+
+            if (hovered && infoEl) {
+                const rect = hovered.getBoundingClientRect();
+                infoEl.innerHTML = `
+                    <strong>Tag:</strong> ${hovered.tagName.toLowerCase()}<br>
+                    <strong>Size:</strong> ${Math.round(rect.width)} × ${Math.round(rect.height)}px<br>
+                    <strong>Position:</strong> ${Math.round(rect.left)}, ${Math.round(rect.top)}px<br>
+                    <strong>Classes:</strong> ${hovered.className || 'none'}
+                `;
+            }
+        });
+
+        // Track active element
+        document.addEventListener('click', (e) => {
+            if (!debugEnabled) return;
+            const activeEl = document.getElementById('active-element');
+            if (activeEl) {
+                activeEl.textContent = e.target.outerHTML.split('>')[0] + '...';
+            }
+        });
+
+        // Update screen size on resize
+        window.addEventListener('resize', updateScreenSize);
+    </script>
+</body>
+</html>

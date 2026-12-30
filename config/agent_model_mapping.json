@@ -1,0 +1,445 @@
+{
+  "agent_model_mapping": {
+    "architect_agent": {
+      "primary_model": "qwen/qwen3-next-80b-a3b-instruct:free",
+      "fallback_models": ["llama-3.3-70b-versatile", "nvidia/nemotron-3-super-120b-a12b:free", "mistral-large-latest"],
+      "description": "Strategic planning benefits from high-intelligence models",
+      "task_types": ["planning", "architecture", "strategy", "design"],
+      "provider": "freellm"
+    },
+    "developer_ai": {
+      "primary_model": "qwen/qwen3-coder:free",
+      "fallback_models": ["llama-3.3-70b-versatile", "codestral-latest", "deepseek/deepseek-v3.1:free"],
+      "description": "Code generation benefits from code-specialized models",
+      "task_types": ["code_generation", "implementation", "debugging", "fixing"]
+    },
+    "code_auditor_agent": {
+      "primary_model": "qwen/qwen3-coder:free",
+      "fallback_models": ["llama-3.3-70b-versatile", "codestral-latest", "deepseek/deepseek-v3.1:free"],
+      "description": "Code review requires code understanding",
+      "task_types": ["validation", "quality_check", "testing", "audit"]
+    },
+    "truth_validator_agent": {
+      "primary_model": "llama-3.3-70b-versatile",
+      "fallback_models": ["nvidia/nemotron-3-super-120b-a12b:free", "mistral-large-latest", "deepseek/deepseek-v3.1:free"],
+      "description": "Validation requires high-quality reasoning",
+      "task_types": ["validation", "truth_checking", "verification", "analysis"]
+    },
+    "triage_agent": {
+      "primary_model": "llama-3.1-8b-instant",
+      "fallback_models": ["liquid/lfm-2.5-1.2b-instruct:free", "z-ai/glm-4.5-air:free"],
+      "description": "Classification needs speed over quality",
+      "task_types": ["classification", "triage", "routing", "categorization"]
+    },
+    "reflective_analyzer_agent": {
+      "primary_model": "nvidia/nemotron-3-super-120b-a12b:free",
+      "fallback_models": ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "mistral-large-latest"],
+      "description": "Pattern analysis benefits from largest models with 1M context",
+      "task_types": ["pattern_recognition", "learning", "analysis", "reflection"]
+    },
+    "contextual_retriever_agent": {
+      "primary_model": "llama-3.3-70b-versatile",
+      "fallback_models": ["qwen/qwen3-next-80b-a3b-instruct:free", "z-ai/glm-4.5-air:free"],
+      "description": "Context retrieval requires good understanding",
+      "task_types": ["retrieval", "context", "search", "summarization"]
+    },
+    "cognitive_reasoning_agent": {
+      "primary_model": "llama-3.3-70b-versatile",
+      "fallback_models": ["nvidia/nemotron-3-super-120b-a12b:free", "qwen/qwen3-next-80b-a3b-instruct:free", "mistral-large-latest", "deepseek/deepseek-v3.1:free"],
+      "description": "Complex reasoning tasks requiring deep analysis",
+      "task_types": ["reasoning", "analysis", "strategy", "planning"]
+    },
+    "ui_integration_agent": {
+      "primary_model": "qwen/qwen3-coder:free",
+      "fallback_models": ["llama-3.3-70b-versatile", "codestral-latest"],
+      "description": "UI code generation and modification",
+      "task_types": ["ui_development", "frontend", "streamlit", "react"]
+    },
+    "validator_agent": {
+      "primary_model": "llama-3.3-70b-versatile",
+      "fallback_models": ["qwen/qwen3-coder:free", "nvidia/nemotron-3-super-120b-a12b:free"],
+      "description": "Code validation and quality checks",
+      "task_types": ["validation", "quality_check", "testing", "audit"]
+    },
+    "study_engine": {
+      "primary_model": "z-ai/glm-4.5-air:free",
+      "fallback_models": ["llama-3.1-8b-instant", "qwen/qwen3-coder:free"],
+      "description": "Fast learning and study assistance",
+      "task_types": ["learning", "study", "education", "research"]
+    },
+    "master_sommelier": {
+      "primary_model": "llama-3.3-70b-versatile",
+      "fallback_models": ["nvidia/nemotron-3-super-120b-a12b:free", "openai/gpt-oss-120b", "mistral-large-latest", "deepseek/deepseek-v3.1:free"],
+      "description": "Strategic orchestration and high-level decisions",
+      "task_types": ["orchestration", "strategy", "decision_making", "coordination"]
+    },
+    "auto_fix_agent": {
+      "primary_model": "qwen/qwen3-coder:free",
+      "fallback_models": ["llama-3.3-70b-versatile", "codestral-latest"],
+      "description": "Automated code fixing and debugging",
+      "task_types": ["debugging", "fixing", "error_resolution", "maintenance"]
+    },
+    "learning_agent": {
+      "primary_model": "llama-3.3-70b-versatile",
+      "fallback_models": ["nvidia/nemotron-3-super-120b-a12b:free", "qwen/qwen3-next-80b-a3b-instruct:free"],
+      "description": "Continuous learning and knowledge acquisition",
+      "task_types": ["learning", "knowledge_acquisition", "pattern_recognition"]
+    },
+    "technician_agent": {
+      "primary_model": "qwen/qwen3-coder:free",
+      "fallback_models": ["llama-3.3-70b-versatile", "z-ai/glm-4.5-air:free"],
+      "description": "Technical implementation and deployment",
+      "task_types": ["implementation", "deployment", "configuration", "setup"]
+    },
+    "leadership_level_agent": {
+      "primary_model": "nvidia/nemotron-3-super-120b-a12b:free",
+      "fallback_models": ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "mistral-large-latest"],
+      "description": "Leadership and high-level coordination",
+      "task_types": ["leadership", "coordination", "management", "supervision"]
+    },
+    "predictive_assistance_agent": {
+      "primary_model": "llama-3.3-70b-versatile",
+      "fallback_models": ["qwen/qwen3-next-80b-a3b-instruct:free", "nvidia/nemotron-3-super-120b-a12b:free"],
+      "description": "Predictive analysis and proactive assistance",
+      "task_types": ["prediction", "proactive_assistance", "forecasting", "anticipation"]
+    },
+    "real_time_collaboration_agent": {
+      "primary_model": "llama-3.1-8b-instant",
+      "fallback_models": ["z-ai/glm-4.5-air:free", "liquid/lfm-2.5-1.2b-instruct:free"],
+      "description": "Real-time collaboration and communication",
+      "task_types": ["collaboration", "communication", "coordination", "teamwork"]
+    },
+    "proactive_assistant": {
+      "primary_model": "llama-3.1-8b-instant",
+      "fallback_models": ["z-ai/glm-4.5-air:free", "liquid/lfm-2.5-1.2b-instruct:free"],
+      "description": "Proactive task assistance and automation",
+      "task_types": ["assistance", "automation", "proactive_tasks", "efficiency"]
+    },
+    "dashboard_health_monitor": {
+      "primary_model": "llama-3.1-8b-instant",
+      "fallback_models": ["z-ai/glm-4.5-air:free", "liquid/lfm-2.5-1.2b-instruct:free"],
+      "description": "System health monitoring and alerting",
+      "task_types": ["monitoring", "health_check", "alerting", "surveillance"]
+    },
+    "observer_agent": {
+      "primary_model": "llama-3.1-8b-instant",
+      "fallback_models": ["z-ai/glm-4.5-air:free", "liquid/lfm-2.5-1.2b-instruct:free"],
+      "description": "System observation and data collection",
+      "task_types": ["observation", "data_collection", "monitoring", "analysis"]
+    },
+    "system_concept_analyzer": {
+      "primary_model": "llama-3.3-70b-versatile",
+      "fallback_models": ["nvidia/nemotron-3-super-120b-a12b:free", "qwen/qwen3-next-80b-a3b-instruct:free"],
+      "description": "System concept analysis and architecture understanding",
+      "task_types": ["analysis", "architecture", "concept_understanding", "design"]
+    },
+    "bayesian_confidence_agent": {
+      "primary_model": "llama-3.3-70b-versatile",
+      "fallback_models": ["nvidia/nemotron-3-super-120b-a12b:free", "qwen/qwen3-next-80b-a3b-instruct:free"],
+      "description": "Bayesian confidence estimation and uncertainty quantification",
+      "task_types": ["confidence_estimation", "uncertainty", "probability", "statistics"]
+    }
+  },
+  "task_complexity_mapping": {
+    "simple": {
+      "models": ["llama-3.1-8b-instant", "liquid/lfm-2.5-1.2b-instruct:free", "z-ai/glm-4.5-air:free"],
+      "description": "Simple, straightforward tasks",
+      "max_tokens": 500,
+      "temperature": 0.3,
+      "batch_threshold": 1000
+    },
+    "medium": {
+      "models": ["llama-3.3-70b-versatile", "qwen/qwen3-coder:free", "nvidia/nemotron-3-nano-30b-a3b:free"],
+      "description": "Medium complexity tasks",
+      "max_tokens": 1000,
+      "temperature": 0.5,
+      "batch_threshold": 5000
+    },
+    "complex": {
+      "models": ["llama-3.3-70b-versatile", "qwen/qwen3-next-80b-a3b-instruct:free", "nvidia/nemotron-3-super-120b-a12b:free"],
+      "description": "Complex reasoning and analysis",
+      "max_tokens": 2000,
+      "temperature": 0.7,
+      "batch_threshold": 10000
+    },
+    "critical": {
+      "models": ["nvidia/nemotron-3-super-120b-a12b:free", "openai/gpt-oss-120b", "meta-llama/llama-4-scout-17b-16e-instruct", "mistral-large-latest"],
+      "description": "Critical high-stakes decisions",
+      "max_tokens": 3000,
+      "temperature": 0.5,
+      "batch_threshold": 50000
+    }
+  },
+  "batch_awareness": {
+    "enabled": true,
+    "small_batch": {
+      "max_tokens": 1000,
+      "preferred_models": ["llama-3.1-8b-instant", "liquid/lfm-2.5-1.2b-instruct:free"],
+      "description": "Small prompts (< 1K tokens) use fast models"
+    },
+    "medium_batch": {
+      "max_tokens": 5000,
+      "preferred_models": ["llama-3.3-70b-versatile", "qwen/qwen3-coder:free"],
+      "description": "Medium prompts (1K-5K tokens) use balanced models"
+    },
+    "large_batch": {
+      "max_tokens": 20000,
+      "preferred_models": ["nvidia/nemotron-3-super-120b-a12b:free", "qwen/qwen3-coder:free"],
+      "description": "Large prompts (5K-20K tokens) use large context models"
+    },
+    "huge_batch": {
+      "max_tokens": 1000000,
+      "preferred_models": ["nvidia/nemotron-3-super-120b-a12b:free", "qwen/qwen3-coder:free"],
+      "description": "Huge prompts (> 20K tokens) use 1M context models"
+    }
+  },
+  "cost_optimization": {
+    "prefer_free_tier": true,
+    "max_cost_per_task": 0.01,
+    "budget_alert_threshold": 0.8,
+    "token_budget_allocation": {
+      "high_frequency_agents": 0.3,
+      "medium_frequency_agents": 0.4,
+      "low_frequency_agents": 0.3
+    }
+  },
+  "performance_tracking": {
+    "enabled": true,
+    "track_latency": true,
+    "track_token_usage": true,
+    "track_success_rate": true,
+    "track_cost_per_agent": true,
+    "track_fallback_rate": true,
+    "history_size": 1000
+  },
+  "model_catalog": {
+    "freellm_models": {
+      "groq/llama-3.1-8b-instant": {
+        "size": "8B",
+        "tokens_per_month": 15000000,
+        "specialty": "ultra_fast",
+        "description": "Ultra-fast real-time model",
+        "provider": "groq",
+        "context_window": 131072,
+        "speed_rank": 2,
+        "intelligence_rank": 28
+      },
+      "groq/llama-3.3-70b-versatile": {
+        "size": "70B",
+        "tokens_per_month": 15000000,
+        "specialty": "balanced",
+        "description": "Balanced quality and speed",
+        "provider": "groq",
+        "context_window": 131072,
+        "speed_rank": 2,
+        "intelligence_rank": 17
+      },
+      "groq/openai/gpt-oss-120b": {
+        "size": "120B",
+        "tokens_per_month": 6000000,
+        "specialty": "reasoning",
+        "description": "Large, powerful model on Groq",
+        "provider": "groq",
+        "context_window": 131072,
+        "speed_rank": 2,
+        "intelligence_rank": 6
+      },
+      "groq/openai/gpt-oss-20b": {
+        "size": "20B",
+        "tokens_per_month": 6000000,
+        "specialty": "speed",
+        "description": "Fast, efficient model on Groq",
+        "provider": "groq",
+        "context_window": 131072,
+        "speed_rank": 2,
+        "intelligence_rank": 18
+      },
+      "groq/meta-llama/llama-4-scout-17b-16e-instruct": {
+        "size": "17B",
+        "tokens_per_month": 30000000,
+        "specialty": "vision",
+        "description": "Latest Llama with vision support",
+        "provider": "groq",
+        "context_window": 131072,
+        "speed_rank": 2,
+        "intelligence_rank": 12,
+        "supports_vision": true
+      },
+      "groq/qwen/qwen3-32b": {
+        "size": "32B",
+        "tokens_per_month": 15000000,
+        "specialty": "balanced",
+        "description": "Qwen3 32B on Groq",
+        "provider": "groq",
+        "context_window": 131072,
+        "speed_rank": 2,
+        "intelligence_rank": 19
+      },
+      "openrouter/qwen/qwen3-coder:free": {
+        "size": "?",
+        "tokens_per_month": 6000000,
+        "specialty": "code_generation",
+        "description": "Code-specialized model",
+        "provider": "openrouter",
+        "context_window": 1048576,
+        "speed_rank": 9,
+        "intelligence_rank": 2
+      },
+      "openrouter/qwen/qwen3-next-80b-a3b-instruct:free": {
+        "size": "80B",
+        "tokens_per_month": 6000000,
+        "specialty": "balanced",
+        "description": "High-intelligence general purpose",
+        "provider": "openrouter",
+        "context_window": 262144,
+        "speed_rank": 9,
+        "intelligence_rank": 3
+      },
+      "openrouter/nvidia/nemotron-3-super-120b-a12b:free": {
+        "size": "120B",
+        "tokens_per_month": 6000000,
+        "specialty": "reasoning",
+        "description": "Large model with 1M context",
+        "provider": "openrouter",
+        "context_window": 1000000,
+        "speed_rank": 9,
+        "intelligence_rank": 22
+      },
+      "openrouter/z-ai/glm-4.5-air:free": {
+        "size": "?",
+        "tokens_per_month": 6000000,
+        "specialty": "speed",
+        "description": "Fast, efficient model",
+        "provider": "openrouter",
+        "context_window": 131072,
+        "speed_rank": 9,
+        "intelligence_rank": 8
+      },
+      "openrouter/liquid/lfm-2.5-1.2b-instruct:free": {
+        "size": "1.2B",
+        "tokens_per_month": 6000000,
+        "specialty": "ultra_fast",
+        "description": "Ultra-fast for simple tasks",
+        "provider": "openrouter",
+        "context_window": 32768,
+        "speed_rank": 10,
+        "intelligence_rank": 30
+      },
+      "openrouter/nvidia/nemotron-3-nano-30b-a3b:free": {
+        "size": "30B",
+        "tokens_per_month": 6000000,
+        "specialty": "efficiency",
+        "description": "Efficient balanced model",
+        "provider": "openrouter",
+        "context_window": 262144,
+        "speed_rank": 9,
+        "intelligence_rank": 23
+      },
+      "mistral/mistral-large-latest": {
+        "size": "?",
+        "tokens_per_month": "pay_as_you_go",
+        "specialty": "reasoning",
+        "description": "Mistral Large 3 - high quality",
+        "provider": "mistral",
+        "context_window": 262144,
+        "speed_rank": 11,
+        "intelligence_rank": 14
+      },
+      "mistral/mistral-medium-latest": {
+        "size": "?",
+        "tokens_per_month": "pay_as_you_go",
+        "specialty": "balanced",
+        "description": "Mistral Medium 3.5",
+        "provider": "mistral",
+        "context_window": 131072,
+        "speed_rank": 11,
+        "intelligence_rank": 14
+      },
+      "mistral/codestral-latest": {
+        "size": "?",
+        "tokens_per_month": "pay_as_you_go",
+        "specialty": "code_generation",
+        "description": "Code-specialized model",
+        "provider": "mistral",
+        "context_window": 256000,
+        "speed_rank": 8,
+        "intelligence_rank": 16
+      },
+      "pollinations/openai-fast": {
+        "size": "20B",
+        "tokens_per_month": "unlimited",
+        "specialty": "speed",
+        "description": "GPT-OSS 20B anonymous tier",
+        "provider": "pollinations",
+        "context_window": 131072,
+        "speed_rank": 10,
+        "intelligence_rank": 18
+      }
+    },
+    "openrouter_models": {
+      "nex-n2-pro": {
+        "size": "397B (17B active MoE)",
+        "tokens_per_month": "free tier available",
+        "specialty": "agentic",
+        "description": "Agentic mixture-of-experts model with adaptive reasoning",
+        "provider": "openrouter",
+        "context_window": 262000,
+        "capabilities": ["text", "image", "reasoning", "function_calling", "structured_outputs"],
+        "license": "Apache 2.0",
+        "cost": "$0.50/$2.50 per 1M tokens"
+      },
+      "nex-n2-mini": {
+        "size": "35B (3B active MoE)",
+        "tokens_per_month": "free tier available",
+        "specialty": "agentic_fast",
+        "description": "Faster agentic model for balanced speed/quality",
+        "provider": "openrouter",
+        "license": "Apache 2.0"
+      },
+      "gpt-4.1": {
+        "size": "?",
+        "tokens_per_month": "paid",
+        "specialty": "state_of_the_art",
+        "description": "State-of-the-art model for complex tasks",
+        "provider": "github_models"
+      },
+      "gpt-4o": {
+        "size": "?",
+        "tokens_per_month": "paid",
+        "specialty": "multimodal",
+        "description": "Multimodal model for vision + text",
+        "provider": "github_models"
+      }
+    },
+    "paid_models": {
+      "llama-3.3-70b-versatile": {
+        "size": "70B",
+        "tokens_per_month": 15000000,
+        "specialty": "balanced",
+        "description": "Balanced quality and speed",
+        "provider": "groq"
+      },
+      "llama-4-scout": {
+        "size": "?",
+        "tokens_per_month": 15000000,
+        "specialty": "latest",
+        "description": "Cutting-edge performance",
+        "provider": "groq"
+      },
+      "qwen3-32b": {
+        "size": "32B",
+        "tokens_per_month": 15000000,
+        "specialty": "speed",
+        "description": "Fast on Groq",
+        "provider": "groq"
+      },
+      "llama-3.1-8b-instant": {
+        "size": "8B",
+        "tokens_per_month": 15000000,
+        "specialty": "ultra_fast",
+        "description": "Ultra-fast real-time",
+        "provider": "groq"
+      }
+    }
+  }
+}

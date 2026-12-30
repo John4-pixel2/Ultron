@@ -1,0 +1,49 @@
+# 🏦 Banking Framework Service
+FROM python:3.13-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies for banking services
+RUN apt-get update && apt-get install -y \
+    # Core dependencies
+    build-essential \
+    curl \
+    git \
+    wget \
+    unzip \
+    # Security tools
+    openssl \
+    # Monitoring
+    procps \
+    # Network tools
+    net-tools \
+    # Database client
+    postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first for better caching
+COPY requirements.txt .
+
+# Install all Python dependencies from requirements.txt (deterministic builds)
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application code
+COPY . .
+
+# Create necessary directories
+RUN mkdir -p /app/logs /app/config /app/workspace /app/keys
+
+# Create non-root user
+RUN useradd -m -u 1000 banking_agent && chown -R banking_agent:banking_agent /app
+USER banking_agent
+
+# Expose ports
+EXPOSE 8005
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8005/health || exit 1
+
+# Default command - Banking Framework Service
+CMD ["python", "src/ai/services/banking_framework.py"]

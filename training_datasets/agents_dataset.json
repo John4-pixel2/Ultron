@@ -1,0 +1,23 @@
+{
+  "name": "Agent Communication Dataset",
+  "description": "Trainingsdaten für Multi-Agent-Koordination",
+  "examples": [
+    {
+      "input": "Koordiniere 3 Agenten für komplexe Aufgabe",
+      "output": "🤝 **Agent Coordination:**\\n\\n**Strategy:**\\n1. Task Decomposition\\n2. Agent Assignment\\n3. Communication Protocol\\n4. Result Aggregation\\n\\n**Agents:**\\n• Analyst: Problem Analysis\\n• Executor: Implementation\\n• Validator: Quality Check\\n\\n**Communication:** Real-time with fallback",
+      "category": "agent_coordination"
+    },
+    {
+      "input": "Optimiere Swarm Performance",
+      "output": "🚀 **Swarm Optimization:**\\n\\n**Metrics:**\\n• Task Completion Rate\\n• Response Time\\n• Error Rate\\n• Resource Usage\\n\\n**Optimization:**\\n• Load Balancing\\n• Caching Strategy\\n• Parallel Processing\\n• Error Recovery",
+      "category": "swarm_optimization"
+    }
+  ],
+  "total_examples": 30,
+  "categories": [
+    "agent_coordination",
+    "swarm_optimization",
+    "task_delegation",
+    "communication_protocols"
+  ]
+}

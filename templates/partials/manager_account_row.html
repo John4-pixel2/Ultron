@@ -1,0 +1,33 @@
+{# Dieses Partial rendert nur eine einzelne Zeile der Manager-Tabelle. #}
+{# Es wird von htmx verwendet, um die Zeile nach einer Aktion zu aktualisieren. #}
+<tr id="account-row-{{ acc.customer_number }}" class="hover:bg-gray-50">
+    <td class="py-2 px-4 border-b text-left">{{ acc.owner }}</td>
+    <td class="py-2 px-4 border-b text-left">{{ acc.customer_number }}</td>
+    <td class="py-2 px-4 border-b text-right">{{ display_balance(acc) }}</td>
+    <td class="py-2 px-4 border-b text-center">
+        {% if acc.ai_assistant_enabled %}
+            <button hx-post="/toggle-ai-assistant/{{ acc.id }}" hx-target="#customer-accounts-body" hx-swap="innerHTML"
+                    class="bg-green-500 hover:bg-green-600 text-white text-xs font-semibold py-1 px-3 rounded-full">
+                Active
+            </button>
+        {% else %}
+            <button hx-post="/toggle-ai-assistant/{{ acc.id }}" hx-target="#customer-accounts-body" hx-swap="innerHTML"
+                    class="bg-red-500 hover:bg-red-600 text-white text-xs font-semibold py-1 px-3 rounded-full">
+                Off
+            </button>
+        {% endif %}
+    </td>
+    <td class="py-2 px-4 border-b text-center">
+        {% if acc.is_developer %}
+            <button hx-post="/toggle-developer/{{ acc.id }}" hx-target="#customer-accounts-body" hx-swap="innerHTML"
+                    class="bg-yellow-500 hover:bg-yellow-600 text-white text-xs py-1 px-3 rounded-full">
+                Dev
+            </button>
+        {% else %}
+            <button hx-post="/toggle-developer/{{ acc.id }}" hx-target="#customer-accounts-body" hx-swap="innerHTML"
+                    class="bg-gray-300 hover:bg-gray-400 text-gray-800 text-xs py-1 px-3 rounded-full">
+                User
+            </button>
+        {% endif %}
+    </td>
+</tr>

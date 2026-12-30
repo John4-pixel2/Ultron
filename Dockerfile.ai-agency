@@ -1,0 +1,65 @@
+# 🚀 AI Agency Core - Production Dockerfile
+FROM python:3.13-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies for all AI services
+RUN apt-get update && apt-get install -y \
+    # Core dependencies
+    build-essential \
+    curl \
+    git \
+    wget \
+    unzip \
+    # Computer Vision dependencies
+    libgl1-mesa-glx \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    libgomp1 \
+    # OCR dependencies
+    tesseract-ocr \
+    tesseract-ocr-deu \
+    tesseract-ocr-eng \
+    # Browser automation dependencies
+    chromium \
+    chromium-driver \
+    # Audio processing
+    ffmpeg \
+    # Security tools
+    openssl \
+    # Monitoring tools
+    procps \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set Chrome path for browser automation
+ENV CHROME_BIN=/usr/bin/chromium
+ENV CHROME_DRIVER=/usr/bin/chromedriver
+
+# Copy requirements first for better caching
+COPY requirements.txt .
+
+# Install all Python dependencies from requirements.txt (deterministic builds)
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application code
+COPY . .
+
+# Create necessary directories
+RUN mkdir -p /app/logs /app/models /app/data /app/workspace
+
+# Create non-root user
+RUN useradd -m -u 1000 ai_agent && chown -R ai_agent:ai_agent /app
+USER ai_agent
+
+# Expose ports
+EXPOSE 8000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# Default command - AI Agency Orchestrator
+CMD ["python", "-m", "src.ai.agents.orchestrator"]

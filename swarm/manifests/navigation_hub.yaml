@@ -1,0 +1,33 @@
+schema_version: "1.0"
+name: Navigation Hub Dashboard
+type: streamlit
+entry_point: pages/navigation_hub.py
+port: 8504
+description: Central Navigation Hub für alle Dashboards
+dependencies:
+  - streamlit>=1.30.0
+  - pandas
+health_check:
+  endpoint: /_stcore/health
+  timeout: 30s
+  retries: 3
+  endpoints:
+    - http://127.0.0.1:8504/_stcore/health
+    - http://localhost:8504/_stcore/health
+server:
+  address: 0.0.0.0
+  headless: true
+  runOnSave: false
+promotion:
+  auto_promote: false
+  requires_approval_from: ["johannes"]
+  requires_tests:
+    - smoke_test
+  performance_threshold:
+    load_time_seconds: 5.0
+    response_time_ms: 500
+    max_restart_count: 3
+logging:
+  level: INFO
+  log_file: logs/dashboard_startup/navigation_hub_8504.log
+  max_lines: 1000

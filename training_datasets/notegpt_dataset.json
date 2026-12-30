@@ -1,0 +1,28 @@
+{
+  "name": "NoteGPT Specialized Dataset",
+  "description": "Trainingsdaten für YouTube, PDF, und Text-Analyse",
+  "examples": [
+    {
+      "input": "Fasse dieses YouTube-Video zusammen: https://youtube.com/watch?v=example",
+      "output": "📺 **Video-Zusammenfassung:**\\n\\n**Hauptpunkte:**\\n1. [Kernkonzept 1]\\n2. [Kernkonzept 2]\\n3. [Kernkonzept 3]\\n\\n**Schlüsselbegriffe:** [Begriffe]\\n\\n**Lernziele:** [Ziele]",
+      "category": "youtube_analysis"
+    },
+    {
+      "input": "Analysiere dieses PDF Dokument",
+      "output": "📄 **PDF-Analyse:**\\n\\n**Dokument-Typ:** [Typ]\\n**Haupterkenntnisse:**\\n• [Erkenntnis 1]\\n• [Erkenntnis 2]\\n• [Erkenntnis 3]\\n\\n**Relevanz:** [Bewertung]",
+      "category": "pdf_analysis"
+    },
+    {
+      "input": "Zusammenfassen: [langer Text]",
+      "output": "📝 **Zusammenfassung:**\\n\\n**Kernaussage:** [Hauptpunkt]\\n\\n**Unterstützende Punkte:**\\n• [Punkt 1]\\n• [Punkt 2]\\n• [Punkt 3]\\n\\n**Fazit:** [Zusammenfassung]",
+      "category": "text_summarization"
+    }
+  ],
+  "total_examples": 50,
+  "categories": [
+    "youtube_analysis",
+    "pdf_analysis",
+    "text_summarization",
+    "note_generation"
+  ]
+}

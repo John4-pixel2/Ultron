@@ -1,0 +1,564 @@
+# /Users/johannesschreiber/PycharmProjects/PythonProject10/tools/share_with_ai.py
+#!/usr/bin/env python3
+
+An interactive command-line tool for chatting with an AI model.
+
+This tool provides two modes:
+1.  Creative Chat: A general-purpose conversation without project context.
+2.  Project Guardian: A chat mode where the AI has full context of the
+    current project, including file structures and the ability to use tools.
+Share with AI tool - Handles sharing project information with AI systems
+
+import os
+import json
+import json
+import os
+import time
+from typing import Dict, Any, List
+from pathlib import Path
+# --- Path Setup ---
+# Ensure the project root is in the Python path to allow imports from `src`
+project_root_path = Path(__file__).parent.parent
+sys.path.insert(0, str(project_root_path))
+# Add project root to Python path
+project_root = Path(__file__).parent.parent
+sys.path.insert(0, str(project_root))
+# This is the crucial fix: It adds the project's root directory
+from dotenv import load_dotenv
+# FIX: Corrected import paths for refactored utils
+from src.config.user_config import get_user_config, set_user_config
+from src.utils.file_utils import get_project_files, get_file_content_with_line_numbers
+# UPGRADE: Use the central AgentFactory to get a verified, intelligent client
+from src.ai.agent_factory import AgentFactory
+try:
+    from src.config.user_config import get_user_config, set_user_config
+    from src.ai.security_cli import SecurityCLI
+except ImportError as e:
+    print(f"Import error: {e}")
+    print("Make sure you're running this script from the project root directory")
+    print("Or ensure the src package is properly installed")
+    sys.exit(1)
+def chat_with_groq(messages, model="llama3-groq-70b-8192-tool-use-preview"):
+# --- Globals ---
+PROJECT_ROOT = project_root_path.resolve()
+MAX_CONTEXT_FILES = 10
+MAX_FILE_LINES = 200
+import argparse
+import json
+from datetime import datetime
+from typing import Dict, Any
+    max_iterations = 10
+
+# --- Tool Definitions (for Project Guardian mode) ---
+# (Tool definitions remain the same)
+def get_project_structure(directory: str = ".") -> str:
+    """
+    Returns a string representing the directory structure of the project.
+    """
+    try:
+        return json.dumps(get_project_files(PROJECT_ROOT / directory), indent=2)
+    except Exception as e:
+        return f"Error getting project structure: {e}"
+
+
+def read_file_content(file_path: str) -> str:
+    """
+    Reads the content of a specific file and returns it with line numbers.
+    """
+    return get_file_content_with_line_numbers(PROJECT_ROOT / file_path)
+
+
+TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_project_structure",
+            "description": "Get the directory and file structure of the project.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "directory": {
+                        "type": "string",
+                        "description": "The subdirectory to inspect, relative to the project root. Defaults to '.'."
+                    }
+                },
+                "required": []
+class ShareWithAI:
+    """Tool for sharing project information with AI systems"""
+
+    def __init__(self):
+        self.config = get_user_config()
+        self.cli = SecurityCLI()
+
+    def share_project_status(self) -> Dict[str, Any]:
+        """Share current project status"""
+        status = self.cli.coordinator.get_swarm_status()
+
+        share_data = {
+            "timestamp": datetime.now().isoformat(),
+            "project_status": status,
+            "config_summary": {
+                "log_level": self.config.get("preferences", {}).get("log_level", "INFO"),
+                "max_agents": self.config.get("swarm_settings", {}).get("max_agents", 5)
+                        function_args['_turn_state'] = turn_state
+
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_file_content",
+            "description": "Read the contents of a specific file from the project.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "file_path": {
+                        "type": "string",
+                        "description": "The relative path to the file to be read."
+                    }
+                },
+                "required": ["file_path"]
+            }
+
+        return share_data
+
+    def export_logs(self, lines: int = 50) -> str:
+        """Export recent logs for sharing"""
+        log_file = Path("logs/swarm_activity.log")
+
+        if not log_file.exists():
+            return "No logs available"
+
+        try:
+            with open(log_file, 'r', encoding='utf-8') as f:
+                all_lines = f.readlines()
+                recent_lines = all_lines[-lines:]
+                return ''.join(recent_lines)
+        except IOError:
+            return "Could not read log file"
+
+    def prepare_share_package(self, include_logs: bool = True, log_lines: int = 50) -> Dict[str, Any]:
+        """Prepare complete package for sharing with AI"""
+        package = {
+            "project_info": self.share_project_status(),
+            "system_config": self.config
+                        error_message = f"Fehler bei Werkzeugausführung: {str(e)}"
+    }
+]
+
+        if include_logs:
+            package["recent_logs"] = self.export_logs(log_lines)
+
+        return package
+
+    def save_share_package(self, filename: str = None) -> str:
+        """Save share package to file"""
+        if filename is None:
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            filename = f"ai_share_package_{timestamp}.json"
+
+        package = self.prepare_share_package()
+
+        try:
+            with open(filename, 'w', encoding='utf-8') as f:
+                json.dump(package, f, indent=2, ensure_ascii=False)
+            return filename
+        except IOError as e:
+            raise Exception(f"Could not save share package: {e}")
+                            "tool_call_id": tool_call.id,
+
+# --- Language and UI Functions ---
+def get_user_input(language: str) -> str:
+    """Gets user input, handling multiline input and exit commands."""
+    if language == "Deutsch":
+        prompt = "\nSie (oder 'fertig' zum Senden, 'exit' zum Beenden): "
+        print("Geben Sie Ihre Nachricht ein. Drücken Sie zweimal die Eingabetaste, um zu senden.")
+    else:
+        prompt = "\nYou (or 'done' to send, 'exit' to quit): "
+        print("Enter your message. Press Enter twice to send.")
+
+    lines = []
+    while True:
+        line = input()
+        if line.lower() in ["done", "fertig", ""]:
+            break
+        if line.lower() in ["exit", "quit", "beenden"]:
+            return "exit"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def print_ai_response(response: str, language: str):
+    """Prints the AI's response with a label."""
+    label = "Projekt-Wächter" if language == "Deutsch" else "Project Guardian"
+    print(f"\n> {label}:\n{response}")
+
+
+# --- Core AI Interaction Logic ---
+def call_ai_with_retry(client: Any, history: List[Dict[str, str]], use_tools: bool = False) -> Dict[str, Any]:
+    """
+    UPGRADE: Uses the standardized client interface to call the AI.
+    This function is now much simpler because the client handles retries and errors.
+    """
+def main():
+    """Main function for the share tool"""
+    parser = argparse.ArgumentParser(description="Share project information with AI")
+    parser.add_argument('--status', action='store_true', help='Show project status')
+    parser.add_argument('--logs', type=int, default=50, help='Number of log lines to include')
+    parser.add_argument('--export', type=str, help='Export share package to file')
+    parser.add_argument('--no-logs', action='store_true', help='Exclude logs from export')
+
+    args = parser.parse_args()
+
+    """
+        system_prompt = next((m['content'] for m in history if m['role'] == 'system'), "You are a helpful assistant.")
+        user_prompt = history[-1]['content']
+
+        # This standardized call works for any client from the factory
+        response = client.get_text_response(system_prompt, user_prompt)
+
+        if response.get("success"):
+            return {"success": True, "content": response["content"]}
+        share_tool = ShareWithAI()
+
+        if args.status:
+            status = share_tool.share_project_status()
+            print(json.dumps(status, indent=2))
+
+        elif args.export:
+            filename = share_tool.save_share_package(args.export)
+            print(f"✅ Share package saved to: {filename}")
+
+    essential_messages = system_messages + recent_messages
+            return {"success": False, "error": response.get("error", "Unknown API error")}
+            # Default: prepare and display share package
+            package = share_tool.prepare_share_package(
+                include_logs=not args.no_logs,
+                log_lines=args.logs
+            )
+            print(json.dumps(package, indent=2))
+
+    # Schätze Token-Anzahl (grob: 1 Token ≈ 4 Zeichen)
+        return {"success": False, "error": str(e)}
+        print(f"❌ Error: {e}")
+        sys.exit(1)
+    estimated_tokens = total_chars // 4
+
+def run_chat_session(client: Any, language: str, mode: str):
+    """Main loop for a chat session."""
+    use_tools = (mode == 'guardian')
+    system_message = get_system_message(language, use_tools)
+    chat_history: List[Dict[str, str]] = [{"role": "system", "content": system_message}]
+
+    print(f"--- {mode.replace('_', ' ').title()} ({'Mit' if language == 'Deutsch' else 'With'} Projekt-Kontext) ---")
+
+    while True:
+        user_input = get_user_input(language).strip()
+        if user_input.lower() == 'exit':
+            break
+        if not user_input:
+            continue
+
+        chat_history.append({"role": "user", "content": user_input})
+
+        print("KI denkt nach...")
+        completion = call_ai_with_retry(client, chat_history, use_tools)
+
+        if completion and completion.get("success"):
+            ai_response_content = completion.get("content")
+            print_ai_response(ai_response_content, language)
+            chat_history.append({"role": "assistant", "content": ai_response_content})
+        else:
+            error_message = f"[API FEHLER] {completion.get('error', 'Unbekannter Fehler')}\nEntschuldigung, da ist etwas schiefgelaufen."
+            print_ai_response(error_message, language)
+            # Remove the failed user message to allow retrying
+            if chat_history and chat_history[-1]["role"] == "user":
+                chat_history.pop()
+
+
+# --- System Messages and Main Orchestration ---
+def get_system_message(language: str, use_tools: bool) -> str:
+    """Constructs the system message based on language and mode."""
+    if language == "Deutsch":
+        base_prompt = "Du bist 'Projekt-Wächter', ein Weltklasse-Softwareentwicklungs-Assistent. Sei gründlich, präzise und hilfsbereit."
+        if use_tools:
+            base_prompt += "\nDu hast Zugriff auf Werkzeuge, um die Projektstruktur zu analysieren und Dateien zu lesen. Nutze sie, um genaue Antworten zu geben."
+    else:
+        base_prompt = "You are 'Project Guardian', a world-class software engineering assistant. Be thorough, precise, and helpful."
+        if use_tools:
+            base_prompt += "\nYou have access to tools to analyze the project structure and read files. Use them to provide accurate answers."
+    return base_prompt
+
+
+def main():
+    """Main function to set up and run the chat tool."""
+    load_dotenv()
+    user_config = get_user_config()
+    language = user_config.get("language", "English")
+
+    print("Select a language:")
+    print("1. English")
+    print("2. Deutsch")
+    print("3. Русский")
+    choice = input("Enter your choice: ")
+    if choice == '2':
+        language = "Deutsch"
+    elif choice == '3':
+        language = "Русский"
+    else:
+        language = "English"
+    set_user_config({"language": language})
+    print(f"Language changed to {language}.")
+
+    if language == "Deutsch":
+        print("\nWählen Sie einen Modus:")
+        print("1. Kreativer Chat (Ohne Projekt-Kontext)")
+        print("2. Projekt-Wächter (Voller Kontext & Werkzeuge)")
+        mode_choice = input("Auswahl: ")
+    else:
+        print("\nSelect a mode:")
+        print("1. Creative Chat (No Project Context)")
+        print("2. Project Guardian (Full Context & Tools)")
+        mode_choice = input("Choice: ")
+
+    mode = 'guardian' if mode_choice == '2' else 'creative'
+
+    # --- UPGRADE: Use the AgentFactory for robust client initialization ---
+    print("\n--- Initialisiere KI-Verbindung... ---")
+    factory = AgentFactory()
+    verified_client = factory.get_best_client()
+
+    if not verified_client or "FallbackClient" in verified_client.__class__.__name__:
+        print("\n🔴 Keine funktionierenden KI-Clients gefunden. Das Chat-Tool kann nicht gestartet werden.")
+        print("   Bitte überprüfen Sie Ihre API-Schlüssel in der .env-Datei.")
+        return
+
+    print(f"✅ Besten verfügbaren Client gefunden: {verified_client.__class__.__name__}")
+
+    run_chat_session(verified_client, language, mode)
+
+
+        return f"Error executing strategic analysis:\n{e.stderr}"
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\n\n🛑 Chat beendet.")
+    except Exception as e:
+        print(f"\n\n🔴 Ein unerwarteter Fehler ist aufgetreten: {e}")
+    main()
+    if len(history_text) > 15000:
+        history_text = history_text[-15000:]
+    user_prompt = f"Please summarize the following conversation history:\n\n{history_text}"
+    try:
+        completion = client.chat.completions.create(
+            model="llama3-8b-8192",
+            messages=[{"role": "system", "content": summarizer_prompt}, {"role": "user", "content": user_prompt}],
+            temperature=0.1
+        )
+        return completion.choices[0].message.content
+    except Exception as e:
+        return f"[Summarization failed: {e}]"
+
+
+def _prune_chat_history(client: Groq, history: List[Dict[str, Any]], max_tokens: int = 7000) -> List[Dict[str, Any]]:
+    """Ensures the chat history does not exceed the token limit by summarizing the middle part."""
+    estimated_tokens = len(json.dumps(history)) / 3
+    if estimated_tokens <= max_tokens:
+        return history
+    print(f"\nINFO: History has ~{int(estimated_tokens)} tokens. Attempting intelligent pruning...")
+    system_message = history[0]
+    history_to_summarize = history[1:-4]
+    last_messages = history[-4:]
+    summary = _get_summary_from_ai(client, history_to_summarize)
+    return [system_message, {"role": "system", "content": f"Previous conversation summary: {summary}"}] + last_messages
+
+
+def call_grok_with_retry(client: Groq, messages: List[Dict[str, Any]], stream: bool = False) -> Any:
+    max_retries = 3
+    for attempt in range(max_retries):
+        try:
+            sys.stdout.write(f"\r{get_text('ai_thinking')}")
+            sys.stdout.flush()
+            pruned_messages = _prune_chat_history(client, messages)
+            completion = client.chat.completions.create(
+                messages=pruned_messages,
+                model=AI_MODEL, temperature=0.2, tools=tools, tool_choice="auto", stream=stream
+            )
+            sys.stdout.write("\r" + " " * 80 + "\r")
+            sys.stdout.flush()
+            return completion
+        except Exception as e:
+            if "503" in str(e) or "502" in str(e) or "504" in str(e) or "429" in str(e):
+                wait_time = (attempt + 1) * 3
+                status_msg = get_text('api_retry', attempt=attempt + 1, max=max_retries, time=wait_time)
+                sys.stdout.write(f"\r{status_msg:<80}")
+                sys.stdout.flush()
+                time.sleep(wait_time)
+            else:
+                sys.stdout.write("\r" + " " * 80 + "\r")
+                sys.stdout.flush()
+                print(f"[API Error] {e}", file=sys.stderr)
+                return None
+    sys.stdout.write("\r" + " " * 80 + "\r")
+    sys.stdout.flush()
+    print(f"[API Error] Service unreachable after {max_retries} attempts.", file=sys.stderr)
+    return None
+
+
+def run_performance_profile(file_path: str, function_name: str) -> str:
+    """Orchestrator function that uses the PerformanceTuner sub-agent."""
+    print(f"\n[Guardian delegates to Performance-Tuner for {function_name}...]")
+    tuner = PerformanceTuner()
+    result = tuner.profile_function(file_path, function_name)
+    return result.get("summary") or json.dumps(result)
+
+
+def map_code_with_sub_agent(file_paths: List[str], user_goal: str, gatherer: ProjectContextGatherer) -> str:
+    """Orchestrator function that uses the CodeMapper sub-agent."""
+    print(f"\n[Guardian delegates to Code-Mapper Sub-Agent for {len(file_paths)} files...]")
+    mapper = CodeMapper()
+    file_contents = {}
+    for path in file_paths:
+        content = gatherer.get_single_file_content(relative_path_str=path)
+        if content and not content.startswith("# ERROR"):
+            file_contents[path] = content
+    return mapper.create_code_map(file_contents, user_goal)
+
+
+def run_data_extraction(url: str) -> dict:
+    """Orchestrator for the RetrievalAgent."""
+    agent = RetrievalAgent()
+    return agent.fetch_and_summarize(url)
+
+
+def run_database_insertion(products: List[Dict[str, Any]]) -> str:
+    """Orchestrator for the DatabaseAgent."""
+    agent = DatabaseAgent()
+    if not agent.is_available():
+        return "Error: Database Agent is not available. Please check SUPABASE_URL and SUPABASE_KEY."
+    data_to_insert = [
+        {'id': p.get('id'), 'title': p.get('title'), 'description': p.get('description'), 'price': p.get('price'),
+         'brand': p.get('brand')}
+        for p in products
+    ]
+    return agent.insert_products(data_to_insert)
+
+
+def chat_with_groq(client: Groq, language: str, gatherer: ProjectContextGatherer):
+    system_prompt = GUARDIAN_SYSTEM_PROMPT_TEMPLATE.format(language=language)
+    initial_user_prompt = f"Hello! Here is the project structure:\n\n{gatherer._get_project_structure()}"
+    chat_history = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": initial_user_prompt}
+    ]
+    intent_mapper = IntentMapper()
+    prompt_enhancer = PromptEnhancer()
+
+    print(f"\n> {get_text('grok_guardian')}:")
+    try:
+        stream = call_grok_with_retry(client, chat_history, stream=True)
+        if not stream: return
+        full_response = ""
+        for chunk in stream:
+            content = chunk.choices[0].delta.content
+            if content:
+                print(content, end="", flush=True)
+                full_response += content
+        chat_history.append({"role": "assistant", "content": full_response})
+    except Exception as e:
+        print(f"\n[API Error] {e}", file=sys.stderr)
+        return
+
+    while True:
+        user_input = input(f"\n\n> {get_text('you')}: ").strip()
+        if user_input.lower() in [get_text('exit_command'), 'exit', 'quit', 'beenden']:
+            print(get_text('grok_guardian_goodbye'))
+            break
+
+        print(f"\r{get_text('ai_thinking')}", end="", flush=True)
+        intent = intent_mapper.map_user_intent(user_input)
+        enhanced_prompt = prompt_enhancer.enhance_prompt(user_input, intent, language)
+        sys.stdout.write("\r" + " " * 80 + "\r")
+        sys.stdout.flush()
+        print(f"[DEBUG: Intent mapped as '{intent}'. Enhanced prompt sent to Guardian.]")
+        chat_history.append({"role": "user", "content": enhanced_prompt})
+
+        turn_state = {}
+
+        while True:
+            completion = call_grok_with_retry(client, chat_history)
+            if not completion:
+                break
+
+            response_message = completion.choices[0].message
+            tool_calls = response_message.tool_calls
+            chat_history.append(response_message.model_dump(exclude_unset=True))
+
+            if not tool_calls:
+                if response_message.content:
+                    print(f"\n> {get_text('grok_guardian')}:\n{response_message.content}")
+                break
+
+            if response_message.content:
+                print(f"\n> {get_text('grok_guardian')}:\n{response_message.content}")
+
+            available_functions = {
+                "read_file": gatherer.get_single_file_content,
+                "create_code_map": map_code_with_sub_agent,
+                "profile_function": run_performance_profile,
+                "run_strategic_analysis": run_strategic_analysis,
+                "extract_data_from_url": run_data_extraction,
+                "insert_data_to_db": run_database_insertion,
+            }
+
+            for tool_call in tool_calls:
+                function_name = tool_call.function.name
+                function_to_call = available_functions.get(function_name)
+                function_response = f"Error: Unknown tool '{function_name}'."
+                if function_to_call:
+                    try:
+                        function_args = json.loads(tool_call.function.arguments)
+                        if function_name == 'insert_data_to_db' and 'extracted_products' in turn_state:
+                            print("[DEBUG: Using extracted data from turn state for DB insertion.]")
+                            function_args['products'] = turn_state['extracted_products']
+                        if function_name == 'read_file':
+                            function_args['relative_path_str'] = function_args.pop('file_path')
+                        if function_name == "create_code_map":
+                            function_args["gatherer"] = gatherer
+                            function_args["user_goal"] = user_input
+
+                        response_from_tool = function_to_call(**function_args)
+
+                        if function_name == 'extract_data_from_url' and isinstance(response_from_tool, dict):
+                            turn_state['extracted_products'] = response_from_tool.get('raw_data', [])
+                            function_response = response_from_tool.get('summary', 'Data extracted.')
+                        else:
+                            function_response = str(response_from_tool)
+                    except Exception as e:
+                        function_response = f"Error executing tool '{function_name}': {e}"
+
+                if function_response is None:
+                    function_response = f"Tool '{function_name}' executed but returned no output."
+
+                chat_history.append({
+                    "tool_call_id": tool_call.id, "role": "tool", "name": function_name, "content": function_response
+                })
+
+
+def main():
+    chosen_lang = choose_language()
+    gatherer = ProjectContextGatherer(PROJECT_ROOT)
+    api_key = os.getenv("GROQ_API_KEY")
+    if not api_key:
+        print("[Client Initialization Error] GROQ_API_KEY not found in .env file.", file=sys.stderr)
+        print("Please add 'GROQ_API_KEY=\"gsk_...\"' to your .env file in the project root.", file=sys.stderr)
+        return
+    try:
+        client = Groq(api_key=api_key)
+    except Exception as e:
+        print(f"[Client Initialization Error] {e}", file=sys.stderr)
+        return
+    chat_with_groq(client, language=chosen_lang, gatherer=gatherer)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,95 @@
+# Framework Settings – Phase 1 (Audit)
+#
+# Central configuration for the Model Evaluation Framework.
+# Phase 1 values are conservative (audit-only, no writes back to production).
+
+framework:
+  name: "Model Evaluation Framework"
+  version: "0.1.0"
+  phase: "1-audit"
+  project_root: "auto"       # "auto" = resolved relative to this file at runtime
+
+# ──────────────────────────────────────────────────────────────
+# Inventory Scanner settings
+# ──────────────────────────────────────────────────────────────
+inventory:
+  enabled: true
+  scan_paths:
+    - "src"
+    - "config"
+    - "tests"
+  exclude_paths:
+    - ".venv"
+    - "__pycache__"
+    - "evaluation_framework"
+    - ".git"
+  output_dir: "data/evaluation_framework/audit"
+  report_formats:
+    - "json"
+    - "markdown"
+
+# ──────────────────────────────────────────────────────────────
+# Audit settings (Phase 1)
+# ──────────────────────────────────────────────────────────────
+audit:
+  freeze_on_complete: true          # After Phase 1 is signed off, lock the inventory
+  track_redundancies: true
+  track_gaps: true
+  required_fields:                  # Fields that MUST be present for an entry to be "complete"
+    - provider
+    - model
+    - task_type
+    - selection_rule
+    - cost_source
+
+# ──────────────────────────────────────────────────────────────
+# Cost tracking integration
+# ──────────────────────────────────────────────────────────────
+cost_tracking:
+  data_dir: "data/cost_tracking"
+  files:
+    model_costs: "model_costs.json"
+    costs_summary: "costs_summary.json"
+    usage_records: "usage_records.jsonl"
+  monthly_token_limit: 6000000      # Default free-tier limit (Groq)
+  alert_threshold: 0.8              # Warn at 80 % of monthly limit
+
+# ──────────────────────────────────────────────────────────────
+# Benchmarking (stubs for Phase 2/3)
+# ──────────────────────────────────────────────────────────────
+benchmarking:
+  enabled: false                    # Enable in Phase 3
+  max_cost_per_run_usd: 0.50
+  smoke_suite_only: true            # During Phase 1/2, only smoke tests
+  results_dir: "data/evaluation_framework/benchmark_results"
+
+# ──────────────────────────────────────────────────────────────
+# Scoring & Ranking (stubs for Phase 2)
+# ──────────────────────────────────────────────────────────────
+scoring:
+  enabled: false
+  weights:
+    quality: 0.50
+    cost: 0.25
+    latency: 0.15
+    token_efficiency: 0.10
+
+# ──────────────────────────────────────────────────────────────
+# Governance
+# ──────────────────────────────────────────────────────────────
+governance:
+  require_approval_for_model_switch: true
+  auto_switch_enabled: false        # Never auto-switch in Phase 1-2
+  audit_log_dir: "data/evaluation_framework/audit_log"
+
+# ──────────────────────────────────────────────────────────────
+# Reporting
+# ──────────────────────────────────────────────────────────────
+reporting:
+  output_dir: "data/evaluation_framework/reports"
+  include_raw_inventory: true
+  include_cost_snapshot: true
+  include_redundancy_analysis: true
+  include_gap_analysis: true
+  markdown_report_name: "model_audit_report.md"
+  json_report_name: "model_audit_report.json"

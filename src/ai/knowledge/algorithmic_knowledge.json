@@ -1,0 +1,22 @@
+{
+  "algorithms": {
+    "linear_search": {
+      "name": "Linear Search",
+      "complexity": "O(n)",
+      "type": "searching",
+      "patterns": [
+        "for .* in .*:.*if .* == .*"
+      ],
+      "description": "A simple search algorithm that sequentially checks each element of a list until a match is found or the whole list has been searched."
+    },
+    "bubble_sort": {
+      "name": "Bubble Sort",
+      "complexity": "O(n^2)",
+      "type": "sorting",
+      "patterns": [
+        "for .* in range.*:\\s+for .* in range"
+      ],
+      "description": "A simple sorting algorithm that repeatedly steps through the list, compares adjacent elements and swaps them if they are in the wrong order."
+    }
+  }
+}

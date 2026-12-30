@@ -1,0 +1,16 @@
+{
+  "otel_endpoint": "http://127.0.0.1:4318",
+  "monitoring_enabled": true,
+  "metrics_collection": {
+    "response_times": true,
+    "memory_usage": true,
+    "cpu_usage": true,
+    "agent_performance": true,
+    "error_rates": true
+  },
+  "alerting": {
+    "response_time_threshold": 2000,
+    "memory_usage_threshold": 80,
+    "error_rate_threshold": 5
+  }
+}

@@ -1,0 +1,279 @@
+# Model Registry – Phase 1 (Audit)
+#
+# This file is the TARGET state for model definitions (Phase 2 migration goal).
+# Currently populated from agent_model_mapping.json and cost_tracking_service defaults.
+# All fields below should be kept in sync with the live codebase during Phase 1.
+#
+# Schema per model:
+#   provider:            canonical provider name
+#   cost_class:          "free" | "paid"
+#   input_cost_per_1k:   USD (0.0 for free tier)
+#   output_cost_per_1k:  USD
+#   specialty:           primary use-case tag
+#   size:                parameter count string (or "?")
+#   context_window:      max context in tokens (null if unknown)
+#   status:              "active" | "deprecated" | "candidate"
+#   used_by:             list of agent types from agent_model_mapping.json
+#   notes:               free-text
+
+models:
+  # ──────────────────────────────────────────────────────────────
+  # Groq-hosted models (free & paid tier)
+  # ──────────────────────────────────────────────────────────────
+  llama-3.3-70b-versatile:
+    provider: groq
+    cost_class: paid
+    input_cost_per_1k: 0.00059
+    output_cost_per_1k: 0.00079
+    specialty: balanced
+    size: "70B"
+    context_window: 128000
+    status: active
+    used_by:
+      - truth_validator_agent
+      - contextual_retriever_agent
+      - cognitive_reasoning_agent
+      - validator_agent
+      - master_sommelier
+      - learning_agent
+      - predictive_assistance_agent
+      - system_concept_analyzer
+      - bayesian_confidence_agent
+    notes: "Primary workhorse; most agents use this as primary or first fallback."
+
+  llama-3.1-8b-instant:
+    provider: groq
+    cost_class: paid
+    input_cost_per_1k: 0.0001
+    output_cost_per_1k: 0.0001
+    specialty: ultra_fast
+    size: "8B"
+    context_window: 128000
+    status: active
+    used_by:
+      - triage_agent
+      - real_time_collaboration_agent
+      - proactive_assistant
+      - dashboard_health_monitor
+      - observer_agent
+    notes: "Speed-optimised for high-frequency, low-complexity tasks."
+
+  llama-3.1-70b-versatile:
+    provider: groq
+    cost_class: paid
+    input_cost_per_1k: 0.00059
+    output_cost_per_1k: 0.00079
+    specialty: balanced
+    size: "70B"
+    context_window: 128000
+    status: active
+    used_by: []
+    notes: "Legacy alias; prefer llama-3.3-70b-versatile. Present in cost_tracking defaults."
+
+  llama-4-scout:
+    provider: groq
+    cost_class: paid
+    input_cost_per_1k: null
+    output_cost_per_1k: null
+    specialty: latest
+    size: "?"
+    context_window: null
+    status: candidate
+    used_by: []
+    notes: "Cutting-edge; used as fallback for critical complexity in agent_model_mapping.json."
+
+  nemotron-3-super-120b:
+    provider: groq
+    cost_class: free
+    input_cost_per_1k: 0.0
+    output_cost_per_1k: 0.0
+    specialty: reasoning
+    size: "120B"
+    context_window: null
+    status: active
+    used_by:
+      - reflective_analyzer_agent
+      - leadership_level_agent
+    notes: "Large reasoning model; free tier via FreeLLMAPI but labeled groq in model_catalog."
+
+  nemotron-3-nano-30b:
+    provider: groq
+    cost_class: free
+    input_cost_per_1k: 0.0
+    output_cost_per_1k: 0.0
+    specialty: efficiency
+    size: "30B"
+    context_window: null
+    status: active
+    used_by: []
+    notes: "Efficiency-balanced; used in medium complexity tier of agent_model_mapping.json."
+
+  # ──────────────────────────────────────────────────────────────
+  # FreeLLMAPI / Qwen models
+  # ──────────────────────────────────────────────────────────────
+  qwen3-coder:
+    provider: freellmapi
+    cost_class: free
+    input_cost_per_1k: 0.0
+    output_cost_per_1k: 0.0
+    specialty: code_generation
+    size: "?"
+    context_window: null
+    status: active
+    used_by:
+      - developer_ai
+      - code_auditor_agent
+      - ui_integration_agent
+      - auto_fix_agent
+      - technician_agent
+    notes: >
+      Code-specialised primary for all coding agents. Listed as 'qwen/qwen3-coder:free'
+      in task_complexity_classifier.py vs 'qwen3-coder' in agent_model_mapping.json –
+      naming inconsistency flagged as redundancy.
+
+  qwen3-next-80b:
+    provider: freellmapi
+    cost_class: free
+    input_cost_per_1k: 0.0
+    output_cost_per_1k: 0.0
+    specialty: balanced
+    size: "80B"
+    context_window: null
+    status: active
+    used_by:
+      - contextual_retriever_agent
+    notes: "General-purpose 80B; fallback for reasoning/analysis agents."
+
+  glm-4.5-air:
+    provider: freellmapi
+    cost_class: free
+    input_cost_per_1k: 0.0
+    output_cost_per_1k: 0.0
+    specialty: speed
+    size: "?"
+    context_window: null
+    status: active
+    used_by:
+      - study_engine
+      - triage_agent
+    notes: "Fast lightweight model for simple/real-time tasks."
+
+  liquid-lfm-2.5-1.2b:
+    provider: freellmapi
+    cost_class: free
+    input_cost_per_1k: 0.0
+    output_cost_per_1k: 0.0
+    specialty: ultra_fast
+    size: "1.2B"
+    context_window: null
+    status: active
+    used_by:
+      - triage_agent
+    notes: "Smallest/fastest model; suitable only for routing/classification tasks."
+
+  # ──────────────────────────────────────────────────────────────
+  # Pollinations-hosted models
+  # ──────────────────────────────────────────────────────────────
+  gpt-oss-120b:
+    provider: pollinations
+    cost_class: free
+    input_cost_per_1k: 0.0
+    output_cost_per_1k: 0.0
+    specialty: reasoning
+    size: "120B"
+    context_window: null
+    status: active
+    used_by:
+      - reflective_analyzer_agent
+      - master_sommelier
+    notes: >
+      Referred to as 'openai/gpt-oss-120b:free' in task_complexity_classifier.py.
+      Naming inconsistency between files; same model different alias.
+
+  gpt-oss-20b:
+    provider: pollinations
+    cost_class: free
+    input_cost_per_1k: 0.0
+    output_cost_per_1k: 0.0
+    specialty: speed
+    size: "20B"
+    context_window: null
+    status: active
+    used_by: []
+    notes: "Faster pollinations model; not yet assigned to specific agents."
+
+  # ──────────────────────────────────────────────────────────────
+  # OpenRouter models
+  # ──────────────────────────────────────────────────────────────
+  nex-n2-pro:
+    provider: openrouter
+    cost_class: paid
+    input_cost_per_1k: 0.0005
+    output_cost_per_1k: 0.0025
+    specialty: agentic
+    size: "397B (17B active MoE)"
+    context_window: 262000
+    status: active
+    used_by:
+      - architect_agent
+    notes: "Agentic MoE model with adaptive reasoning; primary for architect_agent."
+
+  nex-n2-mini:
+    provider: openrouter
+    cost_class: paid
+    input_cost_per_1k: null
+    output_cost_per_1k: null
+    specialty: agentic_fast
+    size: "35B (3B active MoE)"
+    context_window: null
+    status: candidate
+    used_by: []
+    notes: "Faster agentic model; not yet assigned to agents."
+
+  # ──────────────────────────────────────────────────────────────
+  # FreeLLMAPI specialty models
+  # ──────────────────────────────────────────────────────────────
+  poolside-laguna-m1:
+    provider: freellmapi
+    cost_class: free
+    input_cost_per_1k: 0.0
+    output_cost_per_1k: 0.0
+    specialty: code_generation
+    size: "?"
+    context_window: null
+    status: active
+    used_by:
+      - developer_ai
+      - ui_integration_agent
+      - auto_fix_agent
+    notes: "Code-specialised; fallback alongside qwen3-coder."
+
+  deepseek-ai/DeepSeek-V4-Flash:
+    provider: freellmapi
+    cost_class: free
+    input_cost_per_1k: 0.0
+    output_cost_per_1k: 0.0
+    specialty: balanced
+    size: "?"
+    context_window: null
+    status: active
+    used_by: []
+    notes: "Present in cost_tracking_service defaults; not yet assigned to agents."
+
+  # ──────────────────────────────────────────────────────────────
+  # task_complexity_classifier.py inline models (hardcoded)
+  # ──────────────────────────────────────────────────────────────
+  auto:
+    provider: freellmapi
+    cost_class: free
+    input_cost_per_1k: 0.0
+    output_cost_per_1k: 0.0
+    specialty: balanced
+    size: "?"
+    context_window: null
+    status: active
+    used_by: []
+    notes: >
+      Placeholder 'auto' model in task_complexity_classifier.py for medium complexity.
+      Actual model resolved at runtime by UnifiedLLMClient provider chain.
+      Should be replaced with explicit model in Phase 2.

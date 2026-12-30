@@ -1,0 +1,29 @@
+{
+  "date": "2026-03-23T20:19:04.964120",
+  "week": "2026-12",
+  "learning_metrics": {
+    "pattern_matching_improvement": 0.6,
+    "strategic_thinking_improvement": 0.45000000000000007,
+    "transfer_improvement": 1.0
+  },
+  "pm_metrics": {
+    "pm_quotient": 0.7,
+    "simple_readiness": 0.84,
+    "complex_readiness": 0.48999999999999994
+  },
+  "skill_metrics": {
+    "total_skills": 10,
+    "competent_skills": 6,
+    "practicing_skills": 0,
+    "mastered_skills": 0,
+    "ready_for_production": true
+  },
+  "trend_analysis": {
+    "pm_quotient_change": 0.1499999999999999,
+    "competent_skills_change": 4,
+    "strategic_thinking_change": 0.15000000000000008,
+    "pattern_matching_change": 0.14999999999999997,
+    "commits_change": -5,
+    "files_changed_change": -12
+  }
+}

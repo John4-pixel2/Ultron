@@ -1,0 +1,44 @@
+[
+  {
+    "timestamp": "2026-04-16T19:49:42.501946",
+    "agent": "EnhancedAutoFixAgent",
+    "version": "2.0.0",
+    "total_issues": 3,
+    "cognitive_alternatives": 2,
+    "auto_fixes": 0,
+    "manual_suggestions": 1,
+    "ignored": 0,
+    "decisions": [
+      {
+        "issue_id": "webdriver_network_issue",
+        "severity": "critical",
+        "decision": "cognitive_alternative",
+        "confidence": 1.0,
+        "cognitive_insight": "{'problem_statement': 'Ich sehe das Problem - webdriver manager versucht automatisiert chrome driver herunterzuladen, aber keine netzwerkverbindung verf\u00fcgbar', 'root_cause': 'WebDriver Manager versucht automatisiert Chrome Driver herunterzuladen, aber keine Netzwerkverbindung verf\u00fcgbar', 'impact_assessment': 'UI-Automatisierung und Web-Scraping sind nicht m\u00f6glich - kritische Einschr\u00e4nkung der Testf\u00e4higkeit', 'alternative_solution': 'Verwende existierende Daten statt Live-Web-Scraping, implementiere Daten-basierte Alternative', 'implementation_hint': 'Pr\u00fcfe available_data.json und implementiere parse_existing_data() Funktion statt webdriver', 'confidence': 1.0, 'reasoning_steps': ['Erkannter Problemtyp: browser_automation', 'Symptome: WebDriver Manager involviert, Chrome Driver spezifisches Problem, Download-Versuch fehlgeschlagen', 'Verf\u00fcgbarkeit: 100% Confidence', 'Bewertung: UI-Automatisierung und Web-Scraping sind nicht m\u00f6glich - kritische Einschr\u00e4nkung der Testf\u00e4higkeit']}",
+        "traditional_fix": null,
+        "reasoning": "Cognitive solution: Ich sehe das Problem - webdriver manager versucht automatisiert chrome driver herunterzuladen, aber keine netzwerkverbindung verf\u00fcgbar",
+        "timestamp": "2026-04-16T19:49:42.484343"
+      },
+      {
+        "issue_id": "network_timeout",
+        "severity": "critical",
+        "decision": "cognitive_alternative",
+        "confidence": 0.75,
+        "cognitive_insight": "{'problem_statement': 'Ich sehe das Problem - netzwerkverbindungsproblem verhindert externe kommunikation', 'root_cause': 'Netzwerkverbindungsproblem verhindert externe Kommunikation', 'impact_assessment': 'Alle externen Abh\u00e4ngigkeiten sind betroffen - kritische Beeintr\u00e4chtigung der Funktionalit\u00e4t', 'alternative_solution': 'Arbeite mit lokalen/cached Daten statt Live-Daten aus dem Netzwerk', 'implementation_hint': 'Aktiviere cache_mode=True und nutze load_from_cache() Methode', 'confidence': 0.8999999999999999, 'reasoning_steps': ['Erkannter Problemtyp: network_connectivity', 'Symptome: Verbindungsproblem erkannt, Timeout aufgetreten', 'Verf\u00fcgbarkeit: 90% Confidence', 'Bewertung: Alle externen Abh\u00e4ngigkeiten sind betroffen - kritische Beeintr\u00e4chtigung der Funktionalit\u00e4t']}",
+        "traditional_fix": null,
+        "reasoning": "Cognitive solution: Ich sehe das Problem - netzwerkverbindungsproblem verhindert externe kommunikation",
+        "timestamp": "2026-04-16T19:49:42.501803"
+      },
+      {
+        "issue_id": "simple_click_issue",
+        "severity": "warning",
+        "decision": "suggest_manual",
+        "confidence": 0.85,
+        "cognitive_insight": null,
+        "traditional_fix": "// Traditional Fix f\u00fcr: Button click intercepted by overlay\nasync function fixClickIntercepted(page) {\n  await page.locator('#submit-button').scrollIntoViewIfNeeded();\n  await page.waitForTimeout(200);\n  await page.locator('#submit-button').click({ force: true });\n}",
+        "reasoning": "Medium confidence (85%). Fix generated but needs human review",
+        "timestamp": "2026-04-16T19:49:42.501929"
+      }
+    ]
+  }
+]

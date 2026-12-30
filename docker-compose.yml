@@ -1,0 +1,38 @@
+# Version tag is optional in recent Docker Compose versions
+# Using the latest recommended format
+
+services:
+  weaviate:
+    image: semitechnologies/weaviate:1.27.0
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+      - "50051:50051"  # gRPC port
+    environment:
+      QUERY_DEFAULTS_LIMIT: 20
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: 'true'
+      DEFAULT_VECTORIZER_MODULE: 'none'
+      CLUSTER_HOSTNAME: 'node1'
+      PERSISTENCE_DATA_PATH: "/var/lib/weaviate"
+      ENABLE_MODULES: ""
+      LOG_LEVEL: "debug"
+      ENABLE_CUDA: '0'  # Set to '1' if using CUDA
+      GRPC_ENABLED: 'true'
+      GRPC_PORT: '50051'
+    volumes:
+      - weaviate_data:/var/lib/weaviate
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/v1/.well-known/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - weaviate_net
+
+networks:
+  weaviate_net:
+    driver: bridge
+
+volumes:
+  weaviate_data:

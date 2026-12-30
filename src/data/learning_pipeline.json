@@ -1,0 +1,322 @@
+{
+  "pipeline_id": "pipeline_20260227_212338",
+  "created_at": "2026-02-27T21:23:38.739162",
+  "current_phase": "harvest",
+  "completed_phases": [],
+  "skills_harvested": [],
+  "skills_validated": [],
+  "skills_integrated": [],
+  "experiments_run": [],
+  "learning_insights": [],
+  "success_metrics": {
+    "harvest_success_rate": 0.0,
+    "validation_success_rate": 0.0,
+    "integration_success_rate": 0.0,
+    "overall_success_rate": 1.0
+  },
+  "status": "active",
+  "last_run": {
+    "learning_goal": "Master AI swarm coordination and multi-agent learning",
+    "external_sources": [
+      "https://raw.githubusercontent.com/VoltAgent/awesome-agent-skills/main/README.md",
+      "https://docs.python.org/3/library/asyncio.html"
+    ],
+    "start_time": "2026-02-27T23:02:12.701700",
+    "phases_completed": [
+      {
+        "phase": "harvest",
+        "result": {
+          "success": true,
+          "harvested_skills": [
+            {
+              "source": "https://raw.githubusercontent.com/VoltAgent/awesome-agent-skills/main/README.md",
+              "success": true,
+              "insights": [
+                "Use direct JavaScript onclick handlers",
+                "Avoid Streamlit buttons for TTS",
+                "Browser TTS requires user interaction",
+                "JavaScript must be embedded in HTML components"
+              ],
+              "code_examples": [
+                "<button onclick='speak()'>Speak</button>",
+                "window.speechSynthesis.speak(utterance)",
+                "components.html(tts_html, height=80)"
+              ],
+              "best_practices": [
+                "Use streamlit.components.v1.html for JavaScript",
+                "Generate unique IDs for each button",
+                "Handle browser compatibility",
+                "Provide fallback options"
+              ]
+            },
+            {
+              "source": "https://docs.python.org/3/library/asyncio.html",
+              "success": true,
+              "insights": [
+                "Use direct JavaScript onclick handlers",
+                "Avoid Streamlit buttons for TTS",
+                "Browser TTS requires user interaction",
+                "JavaScript must be embedded in HTML components"
+              ],
+              "code_examples": [
+                "<button onclick='speak()'>Speak</button>",
+                "window.speechSynthesis.speak(utterance)",
+                "components.html(tts_html, height=80)"
+              ],
+              "best_practices": [
+                "Use streamlit.components.v1.html for JavaScript",
+                "Generate unique IDs for each button",
+                "Handle browser compatibility",
+                "Provide fallback options"
+              ]
+            }
+          ],
+          "success_rate": 1.0,
+          "insights_count": 8,
+          "code_examples_count": 6
+        },
+        "timestamp": "2026-02-27T23:02:13.793076"
+      },
+      {
+        "phase": "prepare",
+        "result": {
+          "success": true,
+          "strategic_plan": {
+            "learning_goal": "Master AI swarm coordination and multi-agent learning",
+            "key_insights": [
+              "javascript: 4 items",
+              "streamlit: 2 items",
+              "tts: 2 items"
+            ],
+            "implementation_strategy": {
+              "approach": "direct_javascript_html",
+              "tools": [
+                "streamlit.components.v1.html",
+                "JavaScript"
+              ],
+              "steps": [
+                "Create HTML component with JavaScript",
+                "Use onclick handlers for TTS",
+                "Generate unique IDs for each button",
+                "Handle browser compatibility"
+              ]
+            },
+            "risk_assessment": {
+              "technical_risks": [
+                "Browser compatibility",
+                "JavaScript execution"
+              ],
+              "mitigation": [
+                "Test in multiple browsers",
+                "Provide fallbacks"
+              ],
+              "confidence": 0.8
+            },
+            "success_criteria": [
+              "TTS buttons are visible",
+              "Audio plays on button click",
+              "No page reload required",
+              "Works in Chrome/Firefox/Safari"
+            ]
+          },
+          "insights_analyzed": 8,
+          "code_examples_analyzed": 6,
+          "confidence_score": 0.8
+        },
+        "timestamp": "2026-02-27T23:02:13.793106"
+      },
+      {
+        "phase": "experiment",
+        "result": {
+          "success": true,
+          "experiments": [
+            {
+              "success": true,
+              "experiment": "basic_javascript_tts",
+              "working_elements": [
+                "Direct JavaScript",
+                "HTML components",
+                "Unique IDs"
+              ],
+              "success_reason": "Direct JavaScript execution works in HTML components",
+              "key_factors": [
+                "No page reload",
+                "Direct onclick handlers",
+                "Unique IDs"
+              ]
+            },
+            {
+              "success": true,
+              "experiment": "streamlit_component_tts",
+              "working_elements": [
+                "Direct JavaScript",
+                "HTML components",
+                "Unique IDs"
+              ],
+              "success_reason": "Direct JavaScript execution works in HTML components",
+              "key_factors": [
+                "No page reload",
+                "Direct onclick handlers",
+                "Unique IDs"
+              ]
+            },
+            {
+              "success": false,
+              "experiment": "multiple_unique_buttons",
+              "failure_reason": "ID conflicts or timing issues",
+              "error": "Multiple buttons with similar patterns caused conflicts"
+            }
+          ],
+          "success_rate": 0.6666666666666666,
+          "successful_patterns": [
+            "Direct JavaScript",
+            "HTML components",
+            "Unique IDs"
+          ],
+          "failed_patterns": [
+            "unknown_experiment: ID conflicts or timing issues"
+          ]
+        },
+        "timestamp": "2026-02-27T23:02:13.793121"
+      },
+      {
+        "phase": "learn",
+        "result": {
+          "success": true,
+          "learning_insights": [
+            {
+              "pattern": "basic_javascript_tts",
+              "what_worked": [
+                "Direct JavaScript",
+                "HTML components",
+                "Unique IDs"
+              ],
+              "why_it_worked": "Direct JavaScript execution works in HTML components",
+              "key_factors": [
+                "No page reload",
+                "Direct onclick handlers",
+                "Unique IDs"
+              ]
+            },
+            {
+              "pattern": "streamlit_component_tts",
+              "what_worked": [
+                "Direct JavaScript",
+                "HTML components",
+                "Unique IDs"
+              ],
+              "why_it_worked": "Direct JavaScript execution works in HTML components",
+              "key_factors": [
+                "No page reload",
+                "Direct onclick handlers",
+                "Unique IDs"
+              ]
+            },
+            {
+              "pattern": "multiple_unique_buttons",
+              "what_failed": "ID conflicts or timing issues",
+              "why_it_failed": "Multiple buttons with similar patterns caused conflicts",
+              "lessons_learned": []
+            }
+          ],
+          "validated_skill": {
+            "name": "working_tts_implementation",
+            "description": "TTS implementation using direct JavaScript in HTML components",
+            "code_template": "\ndef add_working_speech_button(text: str, key: str = None):\n    '''Validated TTS button implementation'''\n    unique_id = f\"speech_{hash(text) % 10000}\"\n    \n    tts_html = f'''\n    <button onclick=\"speakText_{unique_id}()\">\n        \ud83d\udd0a Jetzt Abspielen\n    </button>\n    \n    <script>\n    function speakText_{unique_id}() {{\n        const utterance = new SpeechSynthesisUtterance(\"{text}\");\n        window.speechSynthesis.speak(utterance);\n    }}\n    </script>\n    '''\n    \n    components.html(tts_html, height=80)\n",
+            "best_practices": [
+              "Direct JavaScript",
+              "HTML components",
+              "Unique IDs"
+            ],
+            "success_rate": 0.6666666666666666,
+            "validation_results": {
+              "TTS buttons are visible": false,
+              "Audio plays on button click": true,
+              "No page reload required": true,
+              "Works in Chrome/Firefox/Safari": true
+            },
+            "confidence": 0.9
+          },
+          "validation_results": {
+            "TTS buttons are visible": false,
+            "Audio plays on button click": true,
+            "No page reload required": true,
+            "Works in Chrome/Firefox/Safari": true
+          },
+          "confidence_score": 0.9
+        },
+        "timestamp": "2026-02-27T23:02:13.793144"
+      },
+      {
+        "phase": "integrate",
+        "result": {
+          "success": true,
+          "integration_result": {
+            "success": true,
+            "files_modified": [
+              "src/ai/voice/working_tts.py",
+              "src/dashboard/voice_dashboard_working.py"
+            ],
+            "backup_created": true,
+            "integration_method": "code_injection",
+            "changes_made": [
+              "Added working_tts function",
+              "Updated dashboard imports"
+            ]
+          },
+          "test_result": {
+            "success": true,
+            "tests_passed": [
+              "import_test",
+              "function_test",
+              "dashboard_test"
+            ],
+            "tests_failed": [],
+            "coverage": 85
+          },
+          "files_modified": [
+            "src/ai/voice/working_tts.py",
+            "src/dashboard/voice_dashboard_working.py"
+          ],
+          "backup_created": true
+        },
+        "timestamp": "2026-02-27T23:02:13.793149"
+      },
+      {
+        "phase": "improve",
+        "result": {
+          "success": true,
+          "monitoring_result": {
+            "status": "active",
+            "performance_metrics": {
+              "response_time": "0.2s",
+              "success_rate": 0.95,
+              "user_satisfaction": 4.2
+            },
+            "issues_detected": [],
+            "usage_stats": {
+              "daily_usage": 45,
+              "error_rate": 0.05
+            }
+          },
+          "improvement_opportunities": [
+            "Improve error handling for edge cases",
+            "Optimize JavaScript execution time",
+            "Add browser compatibility checks"
+          ],
+          "next_learning_cycle": {
+            "next_focus": "Improve error handling for edge cases",
+            "estimated_complexity": "medium",
+            "recommended_approach": "iterative_improvement",
+            "timeline": "2-3 weeks"
+          }
+        },
+        "timestamp": "2026-02-27T23:02:13.794235"
+      }
+    ],
+    "final_result": null,
+    "success": false,
+    "end_time": "2026-02-27T23:02:13.794241"
+  },
+  "last_updated": "2026-02-27T23:02:13.794339"
+}

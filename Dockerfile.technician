@@ -1,0 +1,59 @@
+# 🔧 Technician Agent - Environment Setup Specialist
+FROM python:3.13-slim-bookworm
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies for environment setup
+RUN apt-get update && apt-get install -y \
+    # Core tools
+    build-essential \
+    curl \
+    ca-certificates \
+    git \
+    wget \
+    unzip \
+    # System monitoring
+    procps \
+    htop \
+    # Network tools
+    net-tools \
+    iputils-ping \
+    # File system tools
+    tree \
+    # Security tools
+    openssl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first for better caching
+COPY requirements.txt .
+
+# Install all Python dependencies from requirements.txt (deterministic builds)
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application code
+COPY . .
+
+# Create necessary directories
+RUN mkdir -p /app/logs /app/reports /app/workspace
+
+# Create non-root user
+# Vermeide es, den Benutzer zur 'docker'-Gruppe hinzuzufügen, es sei denn, DinD ist explizit beabsichtigt.
+# Das Hinzufügen zur Docker-Gruppe im Container ist nur sinnvoll, wenn der Docker-Socket des Hosts gemountet wird,
+# was ein erhebliches Sicherheitsrisiko darstellt (Root-Zugriff auf den Host).
+# Wenn der Agent nur Informationen über den Host sammeln soll, ist dies nicht nötig.
+# Wenn er andere Container starten soll, ist ein dedizierter Docker-Client auf dem Host oder ein Orchestrator besser.
+RUN useradd -m -u 1000 technician && \
+    chown -R technician:technician /app
+
+USER technician
+
+# Expose ports
+EXPOSE 8001
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8001/health || exit 1
+
+# Default command - Technician Agent
+CMD ["python", "src/ai/agents/technician_agent.py"]

@@ -1,0 +1,12 @@
+{
+  "id": "interaction_20250927_140046",
+  "prompt": "My code has a TypeError.",
+  "solution_code": "Add a type check.",
+  "keywords": [
+    "my",
+    "typeerror.",
+    "has",
+    "code",
+    "a"
+  ]
+}

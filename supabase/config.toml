@@ -1,0 +1,37 @@
+# Supabase Configuration File
+# For local development and deployment
+
+[project]
+id = "ffzmgcajavqkmhizgqzq"
+name = "John4-pixel2's Project"
+
+[api]
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[studio]
+port = 54323
+
+[inbucket]
+port = 54324
+smtp_port = 54325
+pop3_port = 54326
+
+[storage]
+port = 54327
+
+[auth]
+port = 54328
+
+[realtime]
+port = 54329
+
+[functions]
+rls-automation]
+verify_jwt = false

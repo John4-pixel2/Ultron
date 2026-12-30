@@ -1,0 +1,63 @@
+# 🤖 Swarm Coordinator - Multi-Agent Management
+FROM python:3.13-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies for swarm coordination
+RUN apt-get update && apt-get install -y \
+    # Core dependencies
+    build-essential \
+    curl \
+    git \
+    wget \
+    unzip \
+    # Monitoring tools
+    procps \
+    htop \
+    # Network tools
+    net-tools \
+    iputils-ping \
+    # Security
+    openssl \
+    # Process management
+    supervisor \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first for better caching
+COPY requirements.txt .
+
+# Install all Python dependencies from requirements.txt (deterministic builds)
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application code
+COPY . .
+
+# Create necessary directories
+RUN mkdir -p /app/logs /app/config /app/workspace /app/tasks
+
+# Create supervisor configuration
+RUN echo "[supervisord]" > /etc/supervisor/conf.d/swarm.conf && \
+    echo "nodaemon=true" >> /etc/supervisor/conf.d/swarm.conf && \
+    echo "[program:swarm_coordinator]" >> /etc/supervisor/conf.d/swarm.conf && \
+    echo "command=python src/ai/swarm_coordinator/supervisor.py" >> /etc/supervisor/conf.d/swarm.conf && \
+    echo "directory=/app" >> /etc/supervisor/conf.d/swarm.conf && \
+    echo "user=ai_agent" >> /etc/supervisor/conf.d/swarm.conf && \
+    echo "autostart=true" >> /etc/supervisor/conf.d/swarm.conf && \
+    echo "autorestart=true" >> /etc/supervisor/conf.d/swarm.conf && \
+    echo "redirect_stderr=true" >> /etc/supervisor/conf.d/swarm.conf && \
+    echo "stdout_logfile=/app/logs/swarm_coordinator.log" >> /etc/supervisor/conf.d/swarm.conf
+
+# Create non-root user
+RUN useradd -m -u 1000 ai_agent && chown -R ai_agent:ai_agent /app
+USER ai_agent
+
+# Expose ports
+EXPOSE 8003
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8003/health || exit 1
+
+# Default command - Swarm Coordinator with supervisor
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/swarm.conf"]

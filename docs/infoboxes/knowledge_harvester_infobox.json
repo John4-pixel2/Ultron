@@ -1,0 +1,12 @@
+{
+  "feature": "Knowledge Harvester",
+  "title": "Knowledge Harvester",
+  "description": "Knowledge Harvester - Fetches and distills insights from external sources like GitHub repos, blogs, and documentation.",
+  "category": "knowledge",
+  "quick_actions": [],
+  "status_indicators": {},
+  "help_text": "",
+  "tips": [],
+  "related_docs": [],
+  "last_updated": "2026-02-27T18:22:19.393403"
+}

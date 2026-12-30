@@ -1,0 +1,135 @@
+<!-- AI Chatbubble Component -->
+<style>
+    #ai-chat-bubble-button { position: fixed; bottom: 20px; right: 20px; z-index: 100; }
+    #ai-chat-window {
+        position: fixed;
+        bottom: 90px; /* Adjusted for bubble */
+        right: 20px;
+        width: 380px;
+        height: 550px;
+        display: none; /* Hidden by default */
+        flex-direction: column;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        z-index: 100;
+        background-color: white;
+        border-radius: 0.75rem;
+    }
+</style>
+
+<!-- The floating button to activate the chat -->
+<div id="ai-chat-bubble-button">
+    <button onclick="document.getElementById('ai-chat-window').style.display = document.getElementById('ai-chat-window').style.display === 'flex' ? 'none' : 'flex'"
+            class="bg-blue-600 text-white rounded-full h-16 w-16 flex items-center justify-center shadow-lg hover:bg-blue-700 focus:outline-none">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
+    </button>
+</div>
+
+<!-- The chat window itself -->
+<div id="ai-chat-window">
+    <div id="ai-chat-window-header" class="p-4 bg-gray-100 border-b font-bold text-gray-800 cursor-move rounded-t-lg">AI Assistant</div>
+    <div id="ai-chat-history" class="flex-grow p-4 overflow-y-auto" style="display: flex; flex-direction: column;">
+         <!-- This static welcome message is robust and avoids crashes on initial page load. -->
+         <div class="text-left my-2"><div class="bg-gray-200 text-gray-800 p-3 rounded-lg inline-block">{{ initial_chat_message }}</div></div>
+    </div>
+    <div id="ai-thinking-indicator" class="htmx-indicator p-4 border-t text-sm text-gray-500">
+        <i>AI is thinking...</i>
+    </div>
+    <!-- FIX: The form now uses a flex container to place the input and the submit button side-by-side. -->
+    <!-- This adds the missing visual "send" button with the triangle/arrow icon the user was looking for. -->
+    <form id="ai-chat-form"
+          hx-post="/ai/chat"
+          hx-target="#ai-chat-history"
+          hx-swap="beforeend"
+          hx-indicator="#ai-thinking-indicator"
+          class="flex items-center border-t bg-white">
+                <!-- FIX: Add developer_dashboard context -->
+         <input type="hidden" name="page_context" value="{% if user.is_manager %}manager_dashboard{% elif user.is_developer %}developer_dashboard{% elif user %}customer_dashboard{% else %}unknown{% endif %}">
+         <input id="ai-chat-input" type="text" name="user_prompt" class="flex-grow w-full p-4 border-none focus:ring-0" placeholder="Ask a question or describe a task..." autocomplete="off">
+        <button type="submit" class="p-4 text-blue-600 hover:text-blue-800 focus:outline-none">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" viewBox="0 0 24 24" fill="white" stroke="currentColor" stroke-width="1.5"><path d="M10 17l5-5-5-5v10z"/></svg>
+        </button>
+    </form>
+</div>
+
+<script>
+    /**
+     * Initializes all JavaScript functionality for the chat bubble,
+     * including making it draggable and setting up form event listeners.
+     * This function is designed to be idempotent (safe to call multiple times).
+     */
+    function initChatBubble() {
+        const chatWindow = document.getElementById('ai-chat-window');
+        // FIX: Use a data attribute to ensure makeDraggable is only called once.
+        if (chatWindow && !chatWindow.hasAttribute('data-draggable-init')) {
+            makeDraggable(chatWindow);
+            chatWindow.setAttribute('data-draggable-init', 'true');
+        }
+
+        const chatForm = document.getElementById('ai-chat-form');
+        // FIX: Also use a data attribute for form event listeners.
+        if(chatForm && !chatForm.hasAttribute('data-events-init')) {
+            chatForm.addEventListener('htmx:afterRequest', function(evt) {
+                document.getElementById('ai-chat-input').value = '';
+            });
+            chatForm.addEventListener('htmx:afterSwap', function(evt) {
+                const chatHistory = document.getElementById('ai-chat-history');
+                chatHistory.scrollTop = chatHistory.scrollHeight;
+            });
+            chatForm.setAttribute('data-events-init', 'true');
+        }
+    }
+
+    function makeDraggable(element) {
+        let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+        const header = document.getElementById(element.id + "-header");
+        if (header) { header.onmousedown = dragMouseDown; }
+
+        function dragMouseDown(e) {
+            e = e || window.event;
+            e.preventDefault();
+            pos3 = e.clientX; pos4 = e.clientY;
+            document.onmouseup = closeDragElement;
+            document.onmousemove = elementDrag;
+        }
+
+        function elementDrag(e) {
+            e = e || window.event;
+            e.preventDefault();
+            pos1 = pos3 - e.clientX; pos2 = pos4 - e.clientY;
+            pos3 = e.clientX; pos4 = e.clientY;
+            element.style.top = (element.offsetTop - pos2) + "px";
+            element.style.left = (element.offsetLeft - pos1) + "px";
+        }
+
+        function closeDragElement() {
+            document.onmouseup = null; document.onmousemove = null;
+        }
+    }
+
+    /**
+     * Copies the commands from a detected plan to the user's clipboard.
+     * @param {string} commandsJson - A stringified JSON array of shell commands.
+     * @param {HTMLElement} buttonElement - The button that was clicked.
+     */
+    function copyPlanToClipboard(commandsJson, buttonElement) {
+        try {
+            const commands = JSON.parse(commandsJson);
+            const textToCopy = commands.join('\n'); // Join with newline for shell compatibility
+            navigator.clipboard.writeText(textToCopy).then(() => {
+                const originalText = buttonElement.innerText;
+                buttonElement.innerText = 'Copied!';
+                setTimeout(() => { buttonElement.innerText = originalText; }, 2000);
+            });
+        } catch (e) {
+            console.error('Failed to parse commands JSON or copy to clipboard:', e);
+            alert('Could not copy plan due to a data error.');
+        }
+    }
+
+    // Initial setup on page load
+    document.addEventListener('DOMContentLoaded', initChatBubble);
+    // FIX: Re-initialize after any HTMX content swap to ensure functionality persists.
+    // This is the key change to fix the draggable issue after login.
+    document.body.addEventListener('htmx:afterOnLoad', initChatBubble);
+</script>

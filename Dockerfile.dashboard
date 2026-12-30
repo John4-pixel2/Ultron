@@ -1,0 +1,52 @@
+# 📊 Dashboard Suite - Streamlit-based Monitoring
+FROM python:3.13-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies for dashboard
+RUN apt-get update && apt-get install -y \
+    # Core dependencies
+    build-essential \
+    curl \
+    git \
+    wget \
+    unzip \
+    # Browser for web components
+    chromium \
+    # Monitoring tools
+    procps \
+    # Network tools
+    net-tools \
+    # Security
+    openssl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set Chrome path for any web components
+ENV CHROME_BIN=/usr/bin/chromium
+
+# Copy requirements first for better caching
+COPY requirements.txt .
+
+# Install all Python dependencies from requirements.txt (deterministic builds)
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application code
+COPY . .
+
+# Create necessary directories
+RUN mkdir -p /app/logs /app/data /app/workspace /app/assets
+
+# Create non-root user
+RUN useradd -m -u 1000 dashboard_user && chown -R dashboard_user:dashboard_user /app
+USER dashboard_user
+
+# Expose ports
+EXPOSE 8501
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8501/_stcore/health || exit 1
+
+# Default command - Dashboard Suite
+CMD ["streamlit", "run", "pages/ai_agents.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true"]

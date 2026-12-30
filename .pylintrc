@@ -1,0 +1,17 @@
+[MESSAGES CONTROL]
+# Ignoriere weniger kritische Warnungen
+disable=
+    too-few-public-methods,
+    too-many-arguments,
+    too-many-locals,
+    line-too-long,
+    missing-module-docstring
+
+[FORMAT]
+max-line-length=88
+good-names=i,j,k,ex,Run,_,df,ax,fig
+
+[DESIGN]
+max-args=7
+max-locals=20
+max-returns=8

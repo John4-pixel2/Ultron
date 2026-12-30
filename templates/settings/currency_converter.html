@@ -1,0 +1,45 @@
+<!-- templates/settings/currency_converter.html -->
+<div class="card">
+    <div class="card-header">
+        <h3>Currency Converter</h3>
+    </div>
+    <div class="card-body">
+        <form action="/settings/convert" method="post" class="form-inline">
+            <div class="form-group mb-2">
+                <label for="amount" class="sr-only">Amount</label>
+                <input type="number" class="form-control" id="amount" name="amount" placeholder="100.00" step="0.01" required>
+            </div>
+            <div class="form-group mx-sm-3 mb-2">
+                <label for="from_currency" class="sr-only">From</label>
+                <select class="form-control" id="from_currency" name="from_currency">
+                    <!-- Options will be populated by the backend -->
+                    {% for currency in available_currencies %}
+                        <option value="{{ currency }}" {% if from_currency == currency %}selected{% endif %}>{{ currency }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group mx-sm-3 mb-2">
+                <label for="to_currency" class="sr-only">To</label>
+                <select class="form-control" id="to_currency" name="to_currency">
+                    <!-- Options will be populated by the backend -->
+                    {% for currency in available_currencies %}
+                        <option value="{{ currency }}" {% if to_currency == currency %}selected{% endif %}>{{ currency }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary mb-2">Convert</button>
+        </form>
+
+        {% if conversion_result is not none %}
+            <div class="alert alert-success mt-3" role="alert">
+                <strong>Result:</strong> {{ original_amount }} {{ from_currency }} = {{ conversion_result }} {{ to_currency }}
+            </div>
+        {% endif %}
+
+        {% if error %}
+             <div class="alert alert-danger mt-3" role="alert">
+                <strong>Error:</strong> {{ error }}
+            </div>
+        {% endif %}
+    </div>
+</div>

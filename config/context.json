@@ -1,0 +1,26 @@
+{
+  "mission": "Build measurable AI learning systems",
+  "values": [
+    "evidence-based",
+    "bootstrap-first", 
+    "universal standards",
+    "user-centric"
+  ],
+  "team": [
+    "You (founder)",
+    "AI agents",
+    "Telegram bot users"
+  ],
+  "products": [
+    "Bootstrap Simulation",
+    "Universal Assessment",
+    "Telegram Bot Interface"
+  ],
+  "capabilities": {
+    "monitoring_agents": true,
+    "simulation": true,
+    "measurement": true,
+    "decision_framework": true,
+    "telegram_interface": true
+  }
+}

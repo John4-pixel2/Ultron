@@ -1,0 +1,14 @@
+# This file contains dependencies for development, including testing and linting.
+# It also includes the main application requirements.
+
+# Include the base application requirements
+-r requirements.txt
+
+# Testing
+pytest==8.3.5
+pytest-mock==3.14.1
+
+# Code Quality & Formatting
+pylint==3.2.5
+black==25.1.0
+isort==5.13.2

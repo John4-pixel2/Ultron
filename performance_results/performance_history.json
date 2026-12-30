@@ -1,0 +1,13 @@
+[
+  {
+    "function_name": "test_function",
+    "file_path": "/var/folders/7d/db5ttqmd46x39g_st1d5v3bh0000gn/T/tmppbwz5i4r.py",
+    "timestamp": "2025-09-01T14:56:30.484127",
+    "cpu_profile": {
+      "average_time": 3.1389e-05,
+      "total_time": 9.416700000000001e-05
+    },
+    "system_metrics": {},
+    "hotspot_count": 3
+  }
+]

@@ -1,0 +1,21 @@
+
+{
+  "type": "Best Practice",
+  "category": "Python Execution",
+  "problem_summary": "A script within a package (e.g., in the 'src' directory) fails with a ModuleNotFoundError.",
+  "context": "This happens when the script is executed directly (e.g., 'python src/script.py'). The Python interpreter does not add the project root to its search path, so imports from sibling packages (e.g., 'from src.utils import...') fail.",
+  "solution": {
+    "description": "The script must be executed as a module from the project root directory using the '-m' flag. This ensures the project root is added to the PYTHONPATH, allowing all package imports to resolve correctly.",
+    "correct_command": "python -m src.supervisor",
+    "incorrect_command": "python src/supervisor.py"
+  },
+  "keywords": [
+    "ModuleNotFoundError",
+    "python -m",
+    "PYTHONPATH",
+    "ImportError",
+    "src directory",
+    "package structure",
+    "script execution"
+  ]
+}

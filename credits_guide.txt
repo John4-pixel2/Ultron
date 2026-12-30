@@ -1,0 +1,22 @@
+
+🏦 CREDITS KAUFEN ANLEITUNG
+==========================
+
+🔗 SCHNELLWEG:
+1. https://openrouter.ai/settings/credits
+2. "Add Credits" klicken
+3. $5 eingeben (Minimum)
+4. Kreditkarte ausfüllen
+5. "Purchase" klicken
+
+💰 WAS BEKOMM ICH FÜR $5?
+• Claude 3.5 Sonnet: ~1.6M Tokens
+• GPT-4o: ~1M Tokens
+• Llama 3.1 70B: ~5.7M Tokens
+• DAS REICHT FÜR WOCHEN TESTEN!
+
+💡 TIPPS:
+• Start mit $5 zum Testen
+• Später mehr bei Bedarf
+• Cost Control im Dashboard aktivieren
+• Daily Limits setzen

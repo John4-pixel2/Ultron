@@ -1,0 +1,17 @@
+[
+  {
+    "timestamp": "2025-08-26T10:00:00Z",
+    "error_type": "TypeError",
+    "file_path": "src/main.py"
+  },
+  {
+    "timestamp": "2025-08-26T10:01:00Z",
+    "error_type": "ValueError",
+    "file_path": "src/accounts/manage_accounts.py"
+  },
+  {
+    "timestamp": "2025-08-26T10:02:00Z",
+    "error_type": "AttributeError",
+    "file_path": "src/core/banking_system.py"
+  }
+]

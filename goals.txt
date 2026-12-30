@@ -1,0 +1,23 @@
+id: verify_foundation
+description: Verify all core systems are working (Agent Factory, API connections, basic AI processing)
+priority: 1
+---
+id: learning_pipeline_test
+description: Test the strategic learning pipeline with knowledge harvesting
+priority: 2
+dependencies: verify_foundation
+---
+id: swarm_coordination_test
+description: Test multi-agent swarm coordination and learning
+priority: 3
+dependencies: learning_pipeline_test
+---
+id: experimental_learning
+description: Run experimental learning scenarios and validate results
+priority: 4
+dependencies: swarm_coordination_test
+---
+id: integration_validation
+description: Validate all systems work together and document capabilities
+priority: 5
+dependencies: experimental_learning

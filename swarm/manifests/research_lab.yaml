@@ -1,0 +1,36 @@
+schema_version: "1.0"
+name: Research Lab Dashboard
+type: streamlit
+entry_point: research_lab/dashboard.py
+port: 8501
+description: AI Research Lab für Experiment Management und BrowserUse Integration
+dependencies:
+  - streamlit>=1.30.0
+  - pandas
+  - plotly
+  - aiohttp
+health_check:
+  endpoint: /_stcore/health
+  timeout: 45s
+  retries: 3
+  endpoints:
+    - http://127.0.0.1:8501/_stcore/health
+    - http://localhost:8501/_stcore/health
+server:
+  address: 0.0.0.0
+  headless: true
+  runOnSave: false
+promotion:
+  auto_promote: false
+  requires_approval_from: ["johannes"]
+  requires_tests:
+    - smoke_test
+    - health_check
+  performance_threshold:
+    load_time_seconds: 10.0
+    response_time_ms: 1000
+    max_restart_count: 3
+logging:
+  level: INFO
+  log_file: logs/dashboard_startup/research_lab_8501.log
+  max_lines: 1000

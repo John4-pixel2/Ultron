@@ -1,0 +1,114 @@
+# 📈 Prometheus Configuration for AI Agency
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  # - "first_rules.yml"
+  # - "second_rules.yml"
+
+scrape_configs:
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # AI Agency Orchestrator
+  - job_name: 'ai-agency-orchestrator'
+    static_configs:
+      - targets: ['agent_orchestrator:8000']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # Technician Agent
+  - job_name: 'technician-agent'
+    static_configs:
+      - targets: ['technician_agent:8001']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # Harvester Agent
+  - job_name: 'harvester-agent'
+    static_configs:
+      - targets: ['harvester_agent:8002']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # Swarm Coordinator
+  - job_name: 'swarm-coordinator'
+    static_configs:
+      - targets: ['swarm_coordinator:8003']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # Computer Vision Service
+  - job_name: 'computer-vision'
+    static_configs:
+      - targets: ['computer_vision_service:8004']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # Banking Framework
+  - job_name: 'banking-framework'
+    static_configs:
+      - targets: ['banking_framework_service:8005']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # Masterschool Automation
+  - job_name: 'masterschool-automation'
+    static_configs:
+      - targets: ['masterschool_automation:8006']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # Backup Service
+  - job_name: 'backup-service'
+    static_configs:
+      - targets: ['ai_agency_backup:8007']
+    metrics_path: '/metrics'
+    scrape_interval: 60s
+
+  # Dashboard Suite (Streamlit metrics if available)
+  - job_name: 'dashboard-suite'
+    static_configs:
+      - targets: ['dashboard_suite:8501']
+    metrics_path: '/_stcore/metrics'
+    scrape_interval: 30s
+
+  # PostgreSQL Exporter (if available)
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+    scrape_interval: 30s
+
+  # Redis Exporter (if available)
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter:9121']
+    scrape_interval: 30s
+
+  # Weaviate Metrics
+  - job_name: 'weaviate'
+    static_configs:
+      - targets: ['weaviate:8080']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  # Nginx Exporter (if available)
+  - job_name: 'nginx'
+    static_configs:
+      - targets: ['nginx-exporter:9113']
+    scrape_interval: 30s
+
+  # Node Exporter (system metrics)
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    scrape_interval: 30s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          # - alertmanager:9093

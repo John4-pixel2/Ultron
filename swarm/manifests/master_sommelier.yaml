@@ -1,0 +1,34 @@
+schema_version: "1.0"
+name: Master Sommelier Dashboard
+type: streamlit
+entry_point: pages/master_somalier_dashboard_fixed.py
+port: 8503
+description: Master Sommelier Wine Recommendation Dashboard
+dependencies:
+  - streamlit>=1.30.0
+  - pandas
+  - plotly
+health_check:
+  endpoint: /_stcore/health
+  timeout: 30s
+  retries: 3
+  endpoints:
+    - http://127.0.0.1:8503/_stcore/health
+    - http://localhost:8503/_stcore/health
+server:
+  address: 0.0.0.0
+  headless: true
+  runOnSave: false
+promotion:
+  auto_promote: false
+  requires_approval_from: ["johannes"]
+  requires_tests:
+    - smoke_test
+  performance_threshold:
+    load_time_seconds: 8.0
+    response_time_ms: 800
+    max_restart_count: 3
+logging:
+  level: INFO
+  log_file: logs/dashboard_startup/master_sommelier_8503.log
+  max_lines: 1000

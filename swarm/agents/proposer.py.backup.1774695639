@@ -1,0 +1,655 @@
+#!/usr/bin/env python3
+"""
+💡 Proposer Agent - Self-Improving Swarm
+Generates concrete improvement proposals from analyzed opportunities
+"""
+
+import asyncio
+import json
+import re
+from datetime import datetime
+from pathlib import Path
+from typing import List, Dict, Any, Optional
+
+from swarm.types import (
+    AnalysisResult, ImprovementProposal, CodeChange, 
+    RecommendationAction, PatternType
+)
+
+
+class ProposerAgent:
+    """
+    💡 Proposer - Der Ideengeber
+    
+    Generates concrete improvement proposals:
+    - Code changes (add/modify/delete)
+    - Test scenarios
+    - Rollback plans
+    - Human approval requirements
+    """
+    
+    def __init__(self, workspace_path: Optional[Path] = None):
+        self.workspace_path = workspace_path or Path.cwd()
+    
+    async def generate_proposal(self, analysis: AnalysisResult) -> Optional[ImprovementProposal]:
+        """
+        Turn analysis into actionable proposal
+        
+        Returns None if recommendation is to monitor or abandon
+        """
+        if analysis.recommendation.action == RecommendationAction.ABANDON:
+            return None
+        
+        if analysis.recommendation.action == RecommendationAction.MONITOR:
+            # Create a monitoring proposal (no code changes)
+            return self._generate_monitoring_proposal(analysis)
+        
+        if analysis.recommendation.action == RecommendationAction.PROTOTYPE:
+            return await self._generate_prototype_proposal(analysis)
+        
+        if analysis.recommendation.action == RecommendationAction.IMPLEMENT:
+            return await self._generate_implementation_proposal(analysis)
+        
+        return None
+    
+    async def generate_all(self, analyses: List[AnalysisResult]) -> List[ImprovementProposal]:
+        """
+        Generate proposals for all actionable analyses
+        """
+        proposals = []
+        for analysis in analyses:
+            proposal = await self.generate_proposal(analysis)
+            if proposal:
+                proposals.append(proposal)
+        return proposals
+    
+    async def _generate_implementation_proposal(self, analysis: AnalysisResult) -> ImprovementProposal:
+        """
+        Generate full implementation proposal for high-confidence opportunities
+        """
+        pattern = analysis.pattern
+        
+        # Generate title
+        title = self._generate_title(pattern)
+        
+        # Generate changes based on pattern type
+        changes = self._generate_changes_for_pattern(pattern, analysis)
+        
+        # Generate tests
+        tests = self._generate_tests(pattern, changes)
+        
+        # Generate rollback plan
+        rollback = self._generate_rollback_plan(pattern, changes)
+        
+        # Determine human approval requirement
+        needs_approval = self._needs_human_approval(analysis)
+        
+        return ImprovementProposal(
+            title=title,
+            description=self._generate_description(pattern, analysis),
+            changes=changes,
+            tests=tests,
+            rollback_plan=rollback,
+            human_approval_required=needs_approval,
+            estimated_effort_hours=analysis.recommendation.effort_estimate_hours,
+            expected_roi=analysis.recommendation.expected_roi,
+            analysis_reference=analysis
+        )
+    
+    async def _generate_prototype_proposal(self, analysis: AnalysisResult) -> ImprovementProposal:
+        """
+        Generate prototype/MVP proposal for medium-confidence opportunities
+        """
+        pattern = analysis.pattern
+        
+        title = f"[PROTOTYPE] {self._generate_title(pattern)}"
+        
+        # Generate simpler changes (MVP version)
+        changes = self._generate_mvp_changes(pattern, analysis)
+        
+        tests = self._generate_tests(pattern, changes)
+        rollback = self._generate_rollback_plan(pattern, changes)
+        
+        return ImprovementProposal(
+            title=title,
+            description=self._generate_description(pattern, analysis) + "\n\n🧪 This is a prototype/MVP implementation.",
+            changes=changes,
+            tests=tests,
+            rollback_plan=rollback,
+            human_approval_required=True,  # Prototypes always need approval
+            estimated_effort_hours=analysis.recommendation.effort_estimate_hours,
+            expected_roi=analysis.recommendation.expected_roi * 0.5,  # Conservative ROI for prototype
+            analysis_reference=analysis
+        )
+    
+    def _generate_monitoring_proposal(self, analysis: AnalysisResult) -> ImprovementProposal:
+        """
+        Generate monitoring proposal (observation without code changes)
+        """
+        pattern = analysis.pattern
+        
+        return ImprovementProposal(
+            title=f"[MONITOR] {self._generate_title(pattern)}",
+            description=f"Monitor this pattern before implementing automation:\n\n{pattern.description}",
+            changes=[],  # No code changes for monitoring
+            tests=[f"Monitor {pattern.pattern_type.value} for {7} days"],
+            rollback_plan="N/A - No changes to roll back",
+            human_approval_required=False,
+            estimated_effort_hours=0.5,  # Just setup monitoring
+            expected_roi=0,
+            analysis_reference=analysis
+        )
+    
+    def _generate_title(self, pattern: PatternType) -> str:
+        """Generate a concise, descriptive title"""
+        pattern_type_map = {
+            PatternType.REPETITIVE_COMMAND: "Automate",
+            PatternType.HIGH_LATENCY: "Optimize",
+            PatternType.ERROR_PRONE: "Add Validation for",
+            PatternType.RESOURCE_WASTE: "Add Resource Management for",
+            PatternType.USER_FRICTION: "Improve UX for"
+        }
+        
+        prefix = pattern_type_map.get(pattern.pattern_type, "Improve")
+        
+        # Extract key subject from description
+        description = pattern.description
+        
+        if pattern.pattern_type == PatternType.REPETITIVE_COMMAND:
+            # Extract command name
+            match = re.search(r"Command '([^']+)'", description)
+            if match:
+                cmd = match.group(1)[:30]
+                return f"{prefix} Repetitive Command: {cmd}"
+        
+        elif pattern.pattern_type == PatternType.HIGH_LATENCY:
+            match = re.search(r"Operation '([^']+)'", description)
+            if match:
+                op = match.group(1)[:30]
+                return f"{prefix} Slow Operation: {op}"
+        
+        elif pattern.pattern_type == PatternType.ERROR_PRONE:
+            match = re.search(r"Step '([^']+)'", description)
+            if match:
+                step = match.group(1)[:30]
+                return f"{prefix} Error-Prone Step: {step}"
+        
+        # Default: use first 40 chars of description
+        short_desc = description[:40].replace("'", "")
+        return f"{prefix}: {short_desc}"
+    
+    def _generate_description(self, pattern, analysis) -> str:
+        """Generate detailed description of the problem and solution"""
+        return f"""## Problem
+{pattern.description}
+
+## Root Cause
+{analysis.root_cause.primary_cause}
+
+## Expected Impact
+- Time saved: {analysis.impact.time_saved_minutes:.1f} minutes/month
+- Quality improvement: {analysis.impact.quality_improvement_score:.0%}
+- Users affected: {analysis.impact.affected_users}
+- Frequency: {analysis.impact.frequency_per_day:.1f} times/day
+
+## Risks
+{chr(10).join(f"- {r.description} ({r.severity})" for r in analysis.risks)}
+
+## Feasibility
+- Score: {analysis.feasibility.score:.1%}
+- Complexity: {analysis.feasibility.technical_complexity}
+- Blockers: {', '.join(analysis.feasibility.blockers) if analysis.feasibility.blockers else 'None'}
+"""
+    
+    def _generate_changes_for_pattern(self, pattern, analysis) -> List[CodeChange]:
+        """Generate code changes based on pattern type"""
+        changes = []
+        
+        if pattern.pattern_type == PatternType.REPETITIVE_COMMAND:
+            # Create automation script
+            cmd = pattern.metadata.get('command', 'unknown')
+            safe_name = re.sub(r'[^a-zA-Z0-9_]', '_', cmd[:20]).lower()
+            
+            # Check if command contains shell variables or trailing backslashes
+            import re as regex
+            shell_vars = regex.findall(r'\$\w+', cmd)
+            
+            # Handle shell variables and trailing backslashes
+            safe_cmd_for_repr = cmd
+            # Handle commands with backslashes by using raw string approach
+            
+            if shell_vars:
+                # Generate code with os.environ.get() for shell variables
+                cmd_parts = []
+                last_end = 0
+                for match in regex.finditer(r'\$\w+', safe_cmd_for_repr):
+                    # Add text before the variable
+                    if match.start() > last_end:
+                        cmd_parts.append(regex.escape(safe_cmd_for_repr[last_end:match.start()]))
+                    # Add the variable replacement
+                    var_name = match.group()[1:]  # Remove the $
+                    cmd_parts.append(f'" + os.environ.get("{var_name}", "") + "')
+                    last_end = match.end()
+                # Add remaining text
+                if last_end < len(safe_cmd_for_repr):
+                    cmd_parts.append(regex.escape(safe_cmd_for_repr[last_end:]))
+                
+                cmd_expr = '"' + ''.join(cmd_parts) + '"'
+                # Clean up empty string concatenations
+                cmd_expr = cmd_expr.replace('"" + ', '').replace(' + ""', '')
+            else:
+                cmd_expr = repr(safe_cmd_for_repr)
+            
+            # Build code lines
+            safe_doc_cmd = cmd[:50].replace('"', '\\"').replace('\\', '\\\\')
+            code_lines = [
+                '#!/usr/bin/env python3',
+                f'"""Auto-generated script for: {safe_doc_cmd}"""',
+                f'# Generated by Self-Improving Swarm on {datetime.now().strftime("%Y-%m-%d")}',
+                '',
+                'import subprocess',
+                'import sys',
+            ]
+            
+            if shell_vars:
+                code_lines.append('import os')
+            
+            code_lines.extend([
+                '',
+                'def main():',
+                '    """Execute the automated command sequence"""',
+                f'    cmd = {cmd_expr}',
+                '',
+                '    result = subprocess.run(',
+                '        cmd,',
+                '        shell=True,',
+                '        capture_output=True,',
+                '        text=True',
+                '    )',
+                '',
+                '    if result.returncode != 0:',
+                '        print(f"Error: {result.stderr}", file=sys.stderr)',
+                '        sys.exit(1)',
+                '',
+                '    print(result.stdout)',
+                '',
+                'if __name__ == "__main__":',
+                '    main()',
+                ''
+            ])
+            
+            changes.append(CodeChange(
+                file_path=f"scripts/auto_{safe_name}.py",
+                action="add",
+                code_snippet='\n'.join(code_lines),
+                description=f"Automated script for repetitive command: {cmd[:50]}"
+            ))
+            
+            # Add to Makefile if exists
+            if (self.workspace_path / "Makefile").exists():
+                changes.append(CodeChange(
+                    file_path="Makefile",
+                    action="modify",
+                    code_snippet=f"\n# Auto-added by Self-Improving Swarm\nauto-{safe_name}:\n\tpython3 scripts/auto_{safe_name}.py",
+                    description=f"Add make target for {safe_name}"
+                ))
+        
+        elif pattern.pattern_type == PatternType.HIGH_LATENCY:
+            # Add caching layer
+            changes.append(CodeChange(
+                file_path="src/core/cache_manager.py",
+                action="add",
+                code_snippet='''#!/usr/bin/env python3
+"""
+Cache manager - Auto-generated by Self-Improving Swarm
+"""
+
+import functools
+import time
+from typing import Any, Dict, Optional
+
+class CacheManager:
+    """Simple in-memory cache with TTL"""
+    
+    def __init__(self):
+        self._cache: Dict[str, Dict] = {}
+    
+    def get(self, key: str) -> Optional[Any]:
+        """Get value from cache if not expired"""
+        if key in self._cache:
+            entry = self._cache[key]
+            if time.time() < entry['expires']:
+                return entry['value']
+            del self._cache[key]
+        return None
+    
+    def set(self, key: str, value: Any, ttl_seconds: int = 300):
+        """Set value in cache with TTL"""
+        self._cache[key] = {
+            'value': value,
+            'expires': time.time() + ttl_seconds
+        }
+    
+    def clear(self):
+        """Clear all cache entries"""
+        self._cache.clear()
+
+def cached(ttl_seconds: int = 300):
+    """Decorator for caching function results"""
+    cache = CacheManager()
+    
+    def decorator(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            # Create cache key from function name and arguments
+            key = f"{func.__name__}:{str(args)}:{str(kwargs)}"
+            
+            # Check cache
+            cached_value = cache.get(key)
+            if cached_value is not None:
+                return cached_value
+            
+            # Execute and cache
+            result = func(*args, **kwargs)
+            cache.set(key, result, ttl_seconds)
+            return result
+        
+        return wrapper
+    return decorator
+''',
+                description="Add caching infrastructure for high-latency operations"
+            ))
+        
+        elif pattern.pattern_type == PatternType.ERROR_PRONE:
+            # Add validation decorator
+            changes.append(CodeChange(
+                file_path="src/core/validation.py",
+                action="add",
+                code_snippet='''#!/usr/bin/env python3
+"""
+Validation utilities - Auto-generated by Self-Improving Swarm
+"""
+
+from functools import wraps
+from typing import Callable, Any
+import logging
+
+logger = logging.getLogger(__name__)
+
+def validate_input(validator: Callable[[Any], bool], error_msg: str = "Validation failed"):
+    """Decorator to validate function inputs"""
+    def decorator(func: Callable) -> Callable:
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            # Validate positional args
+            for arg in args:
+                if not validator(arg):
+                    logger.error(f"{error_msg}: {arg}")
+                    raise ValueError(f"{error_msg}: {arg}")
+            
+            # Validate keyword args
+            for key, value in kwargs.items():
+                if not validator(value):
+                    logger.error(f"{error_msg} for {key}: {value}")
+                    raise ValueError(f"{error_msg} for {key}: {value}")
+            
+            return func(*args, **kwargs)
+        return wrapper
+    return decorator
+
+def safe_execute(func: Callable, default: Any = None, log_errors: bool = True):
+    """Execute function safely with error handling"""
+    try:
+        return func()
+    except Exception as e:
+        if log_errors:
+            logger.error(f"Error executing {func.__name__}: {e}")
+        return default
+''',
+                description="Add validation utilities for error-prone operations"
+            ))
+        
+        elif pattern.pattern_type == PatternType.RESOURCE_WASTE:
+            # Add resource management script
+            changes.append(CodeChange(
+                file_path="scripts/cleanup_resources.py",
+                action="add",
+                code_snippet='''#!/usr/bin/env python3
+"""
+Resource cleanup script - Auto-generated by Self-Improving Swarm
+"""
+
+import shutil
+from datetime import datetime, timedelta
+from pathlib import Path
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+def cleanup_old_logs(log_dir: Path = Path("logs"), days: int = 30):
+    """Remove log files older than specified days"""
+    cutoff = datetime.now() - timedelta(days=days)
+    
+    for log_file in log_dir.glob("*.log"):
+        if log_file.stat().st_mtime < cutoff.timestamp():
+            logger.info(f"Removing old log: {log_file}")
+            log_file.unlink()
+
+def cleanup_old_backups(backup_dir: Path = Path(".ai_backups"), keep: int = 10):
+    """Keep only N most recent backups"""
+    if not backup_dir.exists():
+        return
+    
+    backups = sorted(
+        [d for d in backup_dir.iterdir() if d.is_dir()],
+        key=lambda d: d.stat().st_mtime,
+        reverse=True
+    )
+    
+    for old_backup in backups[keep:]:
+        logger.info(f"Removing old backup: {old_backup}")
+        shutil.rmtree(old_backup)
+
+def main():
+    """Run all cleanup tasks"""
+    logger.info("Starting resource cleanup...")
+    cleanup_old_logs()
+    cleanup_old_backups()
+    logger.info("Cleanup complete!")
+
+if __name__ == "__main__":
+    main()
+''',
+                description="Automated resource cleanup script"
+            ))
+        
+        elif pattern.pattern_type == PatternType.USER_FRICTION:
+            # Add smart defaults config
+            changes.append(CodeChange(
+                file_path="config/smart_defaults.json",
+                action="add",
+                code_snippet=json.dumps({
+                    "auto_save": True,
+                    "default_timeout_seconds": 30,
+                    "retry_attempts": 3,
+                    "batch_size": 100,
+                    "cache_enabled": True,
+                    "notifications": {
+                        "enabled": True,
+                        "quiet_hours": ["22:00", "08:00"]
+                    }
+                }, indent=2),
+                description="Smart defaults to reduce user friction"
+            ))
+        
+        return changes
+    
+    def _generate_mvp_changes(self, pattern, analysis) -> List[CodeChange]:
+        """Generate MVP/simpler changes for prototype proposals"""
+        changes = []
+        
+        if pattern.pattern_type == PatternType.REPETITIVE_COMMAND:
+            # Create a simple bash alias instead of full script
+            cmd = pattern.metadata.get('command', 'unknown')
+            safe_name = re.sub(r'[^a-zA-Z0-9_]', '_', cmd[:15]).lower()
+            
+            changes.append(CodeChange(
+                file_path="scripts/aliases.sh",
+                action="add",
+                code_snippet=f'''# Auto-generated aliases by Self-Improving Swarm
+alias auto_{safe_name}="{cmd}"
+''',
+                description=f"Simple alias for repetitive command (MVP)"
+            ))
+        
+        elif pattern.pattern_type == PatternType.HIGH_LATENCY:
+            # Add simple memoization (lighter than full cache)
+            changes.append(CodeChange(
+                file_path="src/utils/simple_memoize.py",
+                action="add",
+                code_snippet='''#!/usr/bin/env python3
+"""Simple memoization for MVP - Auto-generated by Self-Improving Swarm"""
+
+# Simple dict-based memoization (lightweight MVP)
+_memo_cache = {}
+
+def memoize(func):
+    """Simple memoization decorator"""
+    def wrapper(*args):
+        key = str(args)
+        if key not in _memo_cache:
+            _memo_cache[key] = func(*args)
+        return _memo_cache[key]
+    return wrapper
+''',
+                description="Simple memoization for MVP (lighter than full cache)"
+            ))
+        
+        else:
+            # For other types, use the full implementation
+            return self._generate_changes_for_pattern(pattern, analysis)
+        
+        return changes
+    
+    def _generate_tests(self, pattern, changes) -> List[str]:
+        """Generate test scenarios for the proposal"""
+        tests = []
+        
+        # Test 1: Basic functionality
+        tests.append(f"Verify {pattern.pattern_type.value.replace('_', ' ')} is addressed")
+        
+        # Test 2: No regression
+        tests.append("Ensure existing functionality still works")
+        
+        # Test 3: Edge cases
+        if pattern.pattern_type == PatternType.ERROR_PRONE:
+            tests.append("Test with invalid inputs - should fail gracefully")
+        elif pattern.pattern_type == PatternType.HIGH_LATENCY:
+            tests.append("Verify performance improvement is measurable")
+        elif pattern.pattern_type == PatternType.REPETITIVE_COMMAND:
+            tests.append("Test automation script produces same results as manual execution")
+        
+        # Test 4: Rollback
+        tests.append("Verify rollback procedure works correctly")
+        
+        return tests
+    
+    def _generate_rollback_plan(self, pattern, changes) -> str:
+        """Generate rollback plan"""
+        if not changes:
+            return "No changes to roll back (monitoring mode)"
+        
+        rollback_steps = []
+        
+        for change in changes:
+            if change.action == "add":
+                rollback_steps.append(f"Delete {change.file_path}")
+            elif change.action == "modify":
+                rollback_steps.append(f"Restore {change.file_path} from backup")
+            elif change.action == "delete":
+                rollback_steps.append(f"Restore {change.file_path} from backup")
+        
+        rollback_plan = "## Rollback Steps\n\n"
+        rollback_plan += "1. " + "\n2. ".join(rollback_steps)
+        rollback_plan += "\n\n## Verification\n"
+        rollback_plan += "- Check system is in pre-change state\n"
+        rollback_plan += "- Verify no errors in logs\n"
+        rollback_plan += "- Confirm manual processes work as before"
+        
+        return rollback_plan
+    
+    def _needs_human_approval(self, analysis) -> bool:
+        """Determine if human approval is required"""
+        # Critical factors requiring approval
+        
+        # High risk changes
+        if any(r.severity in ["critical", "high"] for r in analysis.risks):
+            return True
+        
+        # Changes to core infrastructure
+        if analysis.root_cause.system_boundary == "core":
+            return True
+        
+        # Complex changes
+        if analysis.feasibility.technical_complexity == "high":
+            return True
+        
+        # Database changes
+        if "database" in analysis.pattern.description.lower():
+            return True
+        
+        # Low confidence
+        if analysis.pattern.confidence < 0.7:
+            return True
+        
+        # Prototypes always need approval
+        if analysis.recommendation.action == RecommendationAction.PROTOTYPE:
+            return True
+        
+        return False
+
+
+# Convenience function for testing
+async def test_proposer():
+    """Test the ProposerAgent"""
+    from swarm.agents.observer import ObserverAgent
+    from swarm.agents.analyst import AnalystAgent
+    
+    observer = ObserverAgent(
+        metrics_endpoint="http://localhost:8000/metrics",
+        log_path=Path("logs"),
+        workspace_path=Path.cwd()
+    )
+    
+    print("👁️ Scanning...")
+    opportunities = await observer.scan_for_opportunities(time_window_hours=24)
+    
+    if not opportunities:
+        print("No opportunities found")
+        return
+    
+    analyst = AnalystAgent(workspace_path=Path.cwd())
+    proposer = ProposerAgent(workspace_path=Path.cwd())
+    
+    print(f"\n🧠 Analyzing and generating proposals...")
+    for opp in opportunities[:3]:
+        analysis = await analyst.analyze_opportunity(opp)
+        
+        if analysis.recommendation.action in [RecommendationAction.IMPLEMENT, RecommendationAction.PROTOTYPE]:
+            print(f"\n💡 Generating proposal for: {opp.description[:50]}...")
+            proposal = await proposer.generate_proposal(analysis)
+            
+            print(f"  Title: {proposal.title}")
+            print(f"  Changes: {len(proposal.changes)} files")
+            print(f"  Tests: {len(proposal.tests)} scenarios")
+            print(f"  Human approval: {'Required' if proposal.human_approval_required else 'Auto-deploy'}")
+            print(f"  Estimated effort: {proposal.estimated_effort_hours}h")
+            print(f"  Expected ROI: {proposal.expected_roi:.1f} min/month")
+            
+            for change in proposal.changes:
+                print(f"    - {change.action}: {change.file_path}")
+
+
+if __name__ == "__main__":
+    asyncio.run(test_proposer())

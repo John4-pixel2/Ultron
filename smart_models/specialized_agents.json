@@ -1,0 +1,77 @@
+{
+  "notegpt": {
+    "name": "NoteGPT AI Specialist",
+    "model_type": "Mini-LLM",
+    "specialization": "YouTube, PDF, Text Analysis",
+    "capabilities": [
+      "YouTube Video Transcription & Summary",
+      "PDF Document Analysis",
+      "Intelligent Note Generation",
+      "Text Summarization",
+      "Learning Path Creation"
+    ],
+    "training_dataset": "notegpt",
+    "model_size": "1B parameters",
+    "performance": {
+      "accuracy": 0.92,
+      "speed": "real-time",
+      "memory_usage": "low"
+    },
+    "api_endpoints": [
+      "/api/youtube/analyze",
+      "/api/pdf/analyze",
+      "/api/text/summarize",
+      "/api/notes/generate"
+    ]
+  },
+  "banking": {
+    "name": "Banking Security Specialist",
+    "model_type": "Mini-LLM",
+    "specialization": "Banking, Security, Compliance",
+    "capabilities": [
+      "Security Architecture Design",
+      "Transaction Processing",
+      "Risk Assessment",
+      "Compliance Checking",
+      "Fraud Detection"
+    ],
+    "training_dataset": "banking",
+    "model_size": "2B parameters",
+    "performance": {
+      "accuracy": 0.95,
+      "speed": "sub-second",
+      "memory_usage": "medium"
+    },
+    "api_endpoints": [
+      "/api/security/design",
+      "/api/transactions/process",
+      "/api/risk/assess",
+      "/api/compliance/check"
+    ]
+  },
+  "coordinator": {
+    "name": "Swarm Coordinator AI",
+    "model_type": "Mini-LLM",
+    "specialization": "Multi-Agent Coordination",
+    "capabilities": [
+      "Task Decomposition",
+      "Agent Assignment",
+      "Communication Protocol",
+      "Performance Optimization",
+      "Error Recovery"
+    ],
+    "training_dataset": "agents",
+    "model_size": "1.5B parameters",
+    "performance": {
+      "accuracy": 0.89,
+      "speed": "real-time",
+      "memory_usage": "low"
+    },
+    "api_endpoints": [
+      "/api/swarm/coordinate",
+      "/api/tasks/decompose",
+      "/api/agents/assign",
+      "/api/performance/optimize"
+    ]
+  }
+}

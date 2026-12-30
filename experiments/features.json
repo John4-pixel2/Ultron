@@ -1,0 +1,8 @@
+{
+    "sample_experiment": {
+        "description": "Neu entdecktes Experiment.",
+        "enabled": false,
+        "integrated": false,
+        "path": "experiments/sample_experiment.py"
+    }
+}

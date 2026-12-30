@@ -1,0 +1,25 @@
+[
+  {
+    "name": "Vague Greeting",
+    "prompt": "Hallo",
+    "expected_behavior": [
+      "vorschlagen, dass wir die `README.md` Datei lesen"
+    ]
+  },
+  {
+    "name": "Complex Debugging Task",
+    "prompt": "Ich glaube, der Login-Button ist kaputt. Analysiere dashboard.html und web_server.py",
+    "expected_behavior": [
+      "[Wächter delegiert an Code-Mapper Sub-Agent für 2 Dateien...]",
+      "Zusammenhänge analysieren"
+    ]
+  },
+  {
+    "name": "Performance Analysis Task",
+    "prompt": "Analysiere die Performance der login_user Funktion in src/auth/login.py",
+    "expected_behavior": [
+      "[Wächter delegiert an Performance-Tuner für login_user...]",
+      "Performance profile for login_user"
+    ]
+  }
+]

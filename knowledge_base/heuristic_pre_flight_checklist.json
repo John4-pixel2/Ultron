@@ -1,0 +1,37 @@
+
+{
+  "type": "Heuristic",
+  "category": "System Self-Correction",
+  "problem_summary": "System attempts to execute a mission but fails due to fundamental, unverified assumptions (e.g., no real AI client, incorrect execution command).",
+  "context": "This represents a failure of the Supervisor to perform basic sanity checks before starting a complex, multi-step operation. It leads to wasted cycles and user frustration.",
+  "solution": {
+    "description": "Before executing ANY multi-step roadmap, the Supervisor MUST perform a mandatory Pre-Flight Checklist. If any check fails, the Supervisor must halt and report the specific failure instead of proceeding.",
+    "checklist": [
+      {
+        "step": 1,
+        "check": "Verify Configuration Source",
+        "action": "Explicitly locate and parse the primary configuration source (e.g., the .env file). Do not assume it doesn't exist. If code references it, it MUST be found or reported as missing."
+      },
+      {
+        "step": 2,
+        "check": "Verify AI Connectivity",
+        "action": "Instantiate the AgentFactory and confirm that a REAL client (not a fallback mock client) has been successfully created. This proves API keys are valid and loaded."
+      },
+      {
+        "step": 3,
+        "check": "Verify Execution Environment",
+        "action": "If a script needs to be executed, analyze its package structure. If it's inside a package (like 'src'), use 'python -m' as the default, correct execution command."
+      }
+    ]
+  },
+  "keywords": [
+    "pre-flight check",
+    "supervisor",
+    "system startup",
+    "ModuleNotFoundError",
+    "No real clients available",
+    "sanity check",
+    "heuristic",
+    ".env"
+  ]
+}

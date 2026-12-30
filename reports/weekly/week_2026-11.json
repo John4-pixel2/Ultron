@@ -1,0 +1,22 @@
+{
+  "date": "2026-03-22T13:22:39.588928",
+  "week": "2026-11",
+  "learning_metrics": {
+    "pattern_matching_improvement": 0.75,
+    "strategic_thinking_improvement": 0.15,
+    "transfer_improvement": 0.2
+  },
+  "pm_metrics": {
+    "pm_quotient": 0.552,
+    "simple_readiness": 0.75,
+    "complex_readiness": 0.35
+  },
+  "skill_metrics": {
+    "total_skills": 10,
+    "competent_skills": 6,
+    "practicing_skills": 0,
+    "mastered_skills": 0,
+    "ready_for_production": true
+  },
+  "trend_analysis": {}
+}

@@ -1,0 +1,2 @@
+2025-05-29 09:26:11 - Account a4101c00-04b3-4cda-b4a7-7416b442cc52 created for john name with initial balance: 2000.00
+2025-05-29 09:26:11 - Saved 1 accounts to bank_data_oop.json

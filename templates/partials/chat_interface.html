@@ -1,0 +1,45 @@
+<div class="chat-interface-container" id="chatInterface">
+    <div class="chat-container" id="chatContainer">
+        <div class="chat-header">
+            <div class="chat-title">AI Assistant</div>
+            <div class="chat-status">
+                <span class="status-indicator online"></span>
+                <span class="status-text">Online</span>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <!-- Welcome message -->
+            <div class="message ai-message">
+                <div class="message-content">
+                    <div class="ai-avatar">
+                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #007aff; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold;">AI</div>
+                    </div>
+                    <div class="message-bubble">
+                        <div class="message-text">Hello! I'm your AI assistant. I can help you with coding, analysis, and provide code examples. Try asking me to write some code!</div>
+                    </div>
+                    <div class="message-meta">
+                        <span class="timestamp">21:40</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-input-container">
+            <div class="input-wrapper">
+                <textarea
+                    class="chat-input"
+                    id="chatInput"
+                    placeholder="Type your message..."
+                    rows="1"
+                    maxlength="2000"
+                ></textarea>
+                <button class="send-button" id="sendButton" type="button">
+                    <svg class="send-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

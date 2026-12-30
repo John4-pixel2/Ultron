@@ -1,0 +1,37 @@
+[
+    {
+        "name": "Sommelier",
+        "handle": "Sommelier",
+        "title": "🍷 Master Sommelier",
+        "description": "Your main AI secretary. Expert on system health, strategy, and agent coordination.",
+        "default": true
+    },
+    {
+        "name": "Architect",
+        "handle": "Architect",
+        "title": "💻 Code Architect",
+        "description": "Designs technical solutions, researches APIs, and proposes implementation plans.",
+        "default": false
+    },
+    {
+        "name": "Writer",
+        "handle": "John",
+        "title": "✍️ John Writer",
+        "description": "Helps with creative writing, emails, documentation, and communication.",
+        "default": false
+    },
+    {
+        "name": "Analyst",
+        "handle": "Analyst",
+        "title": "🔬 Research Analyst",
+        "description": "Gathers and analyzes data, facts, and external information (e.g., from YouTube/docs).",
+        "default": false
+    },
+    {
+        "name": "Auditor",
+        "handle": "Auditor",
+        "title": "🧐 Code Auditor",
+        "description": "Performs static code analysis, identifies quality violations, security issues, and suggests improvements.",
+        "default": false
+    }
+]

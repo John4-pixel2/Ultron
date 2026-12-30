@@ -1,0 +1,148 @@
+digraph RAG_ERD {
+    // RAG Schema Entity Relationship Diagram
+    // Generated with Security & Performance Overlay
+
+    // Graph Settings
+    rankdir=TB;
+    splines=ortho;
+    nodesep=0.8;
+    ranksep=1.2;
+    fontname="Arial";
+    fontsize=12;
+
+    // Table Styles
+    node [shape=plaintext, fontname="Courier", fontsize=10];
+
+    // Define Tables
+
+    code_embeddings [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0">
+            <TR><TD BGCOLOR="#e1f5fe" COLSPAN="2"><FONT COLOR="white"><B>code_embeddings</B></FONT></TD></TR>
+            <TR><TD COLSPAN="2" BGCOLOR="#f3f4f6"><FONT COLOR="#666">Haupttabelle für Code-Chunks mit Vektor-Embeddings</FONT></TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">🔑 id</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">uuid (PK)</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">file_path</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">file_name</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">chunk_text</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">content</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">start_line</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">integer</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">end_line</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">integer</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">chunk_type</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">embedding</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">vector(1536)</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">🔒 chunk_hash</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">text (UNIQUE)</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">metadata</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">jsonb</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">created_at</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">timestamptz</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">updated_at</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">timestamptz</TD></TR>
+            <TR><TD COLSPAN="2" BGCOLOR="#e8f5e8"><FONT COLOR="#333">✅ RLS | mixed | 🔥</FONT></TD></TR>
+        </TABLE>
+    >];
+
+    rag_search_history [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0">
+            <TR><TD BGCOLOR="#e1f5fe" COLSPAN="2"><FONT COLOR="white"><B>rag_search_history</B></FONT></TD></TR>
+            <TR><TD COLSPAN="2" BGCOLOR="#f3f4f6"><FONT COLOR="#666">Suchhistorie mit User-Tracking und Analytics</FONT></TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">🔑 id</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">uuid (PK)</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">user_id</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">uuid</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">query_text</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">filters</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">jsonb</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">results</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">jsonb</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">clicked_result</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">jsonb</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">response_time_ms</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">integer</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">user_feedback</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">integer</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">search_type</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">results_count</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">integer</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">created_at</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">timestamptz</TD></TR>
+            <TR><TD COLSPAN="2" BGCOLOR="#e8f5e8"><FONT COLOR="#333">✅ RLS | user_scoped | 🔥</FONT></TD></TR>
+        </TABLE>
+    >];
+
+    code_insights [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0">
+            <TR><TD BGCOLOR="#e1f5fe" COLSPAN="2"><FONT COLOR="white"><B>code_insights</B></FONT></TD></TR>
+            <TR><TD COLSPAN="2" BGCOLOR="#f3f4f6"><FONT COLOR="#666">KI-generierte Code-Einblicke</FONT></TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">🔑 id</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">uuid (PK)</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">file_path</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">insight_type</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">insight</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">confidence_score</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">double precision</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">metadata</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">jsonb</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">created_at</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">timestamptz</TD></TR>
+            <TR><TD COLSPAN="2" BGCOLOR="#e8f5e8"><FONT COLOR="#333">✅ RLS | mixed | </FONT></TD></TR>
+        </TABLE>
+    >];
+
+    learning_patterns [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0">
+            <TR><TD BGCOLOR="#e1f5fe" COLSPAN="2"><FONT COLOR="white"><B>learning_patterns</B></FONT></TD></TR>
+            <TR><TD COLSPAN="2" BGCOLOR="#f3f4f6"><FONT COLOR="#666">Lernmuster zur Systemverbesserung</FONT></TD></TR>
+            <TR><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">🔑 id</TD><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">uuid (PK)</TD></TR>
+            <TR><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">user_id</TD><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">uuid</TD></TR>
+            <TR><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">pattern_type</TD><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">pattern_data</TD><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">jsonb</TD></TR>
+            <TR><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">weight</TD><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">double precision</TD></TR>
+            <TR><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">frequency</TD><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">integer</TD></TR>
+            <TR><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">effectiveness_score</TD><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">double precision</TD></TR>
+            <TR><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">last_seen</TD><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">timestamptz</TD></TR>
+            <TR><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">created_at</TD><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">timestamptz</TD></TR>
+            <TR><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">updated_at</TD><TD BGCOLOR="#f1f8e9" ALIGN="LEFT">timestamptz</TD></TR>
+            <TR><TD COLSPAN="2" BGCOLOR="#e8f5e8"><FONT COLOR="#333">✅ RLS | user_scoped | </FONT></TD></TR>
+        </TABLE>
+    >];
+
+    file_processing_queue [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0">
+            <TR><TD BGCOLOR="#e1f5fe" COLSPAN="2"><FONT COLOR="white"><B>file_processing_queue</B></FONT></TD></TR>
+            <TR><TD COLSPAN="2" BGCOLOR="#f3f4f6"><FONT COLOR="#666">Queue für Hintergrund-Verarbeitung</FONT></TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">🔑 id</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">bigserial (PK)</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">file_path</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">status</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">priority</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">integer</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">attempts</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">integer</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">payload</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">jsonb</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">error_message</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">created_at</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">timestamptz</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">updated_at</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">timestamptz</TD></TR>
+            <TR><TD BGCOLOR="#fff3e0" ALIGN="LEFT">processed_at</TD><TD BGCOLOR="#fff3e0" ALIGN="LEFT">timestamptz</TD></TR>
+            <TR><TD COLSPAN="2" BGCOLOR="#e8f5e8"><FONT COLOR="#333">✅ RLS | service_only | 🔥</FONT></TD></TR>
+        </TABLE>
+    >];
+
+    audit_log [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0">
+            <TR><TD BGCOLOR="#e1f5fe" COLSPAN="2"><FONT COLOR="white"><B>audit_log</B></FONT></TD></TR>
+            <TR><TD COLSPAN="2" BGCOLOR="#f3f4f6"><FONT COLOR="#666">Audit-Log für Schema-Änderungen</FONT></TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">🔑 id</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">uuid (PK)</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">actor</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">uuid</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">action</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">target_table</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">text</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">payload</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">jsonb</TD></TR>
+            <TR><TD BGCOLOR="#ffebee" ALIGN="LEFT">created_at</TD><TD BGCOLOR="#ffebee" ALIGN="LEFT">timestamptz</TD></TR>
+            <TR><TD COLSPAN="2" BGCOLOR="#e8f5e8"><FONT COLOR="#333">✅ RLS | mixed | </FONT></TD></TR>
+        </TABLE>
+    >];
+
+    // Relationships (simplified for RAG)
+    rag_search_history -> code_embeddings [label="searches", style=dashed];
+    code_insights -> code_embeddings [label="analyzes", style=dashed];
+    learning_patterns -> rag_search_history [label="learns from", style=dashed];
+    audit_log -> code_embeddings [label="audits changes", style=dashed, color=red];
+    file_processing_queue -> code_embeddings [label="populates", style=dashed, color=blue];
+
+    // Legend
+    subgraph cluster_legend {
+        label="Legende";
+        rankdir=LR;
+
+        key [label=<
+            <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0">
+                <TR><TD BGCOLOR="#e1f5fe"><FONT COLOR="white"><B>Legende</B></FONT></TD></TR>
+                <TR><TD>🔑 Primärschlüssel</TD></TR>
+                <TR><TD>🔒 Unique Constraint</TD></TR>
+                <TR><TD>🔥 Performance Hotspot</TD></TR>
+                <TR><TD>✅ RLS aktiviert</TD></TR>
+                <TR><TD BGCOLOR="#ffebee">🔴 Hochsensitive</TD></TR>
+                <TR><TD BGCOLOR="#fff3e0">🟡 Mittelsensitive</TD></TR>
+                <TR><TD BGCOLOR="#f1f8e9">🟢 Niedrigsensitive</TD></TR>
+            </TABLE>
+        >];
+    }
+}

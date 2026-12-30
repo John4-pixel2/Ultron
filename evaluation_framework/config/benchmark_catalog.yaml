@@ -1,0 +1,200 @@
+# Benchmark Catalog – Phase 1 (Audit)
+#
+# Defines the task categories, evaluation criteria, and dataset pointers
+# for the benchmark suite (implemented in Phase 2/3).
+#
+# Phase 1 status: DEFINITION ONLY – no runner yet.
+# Each suite entry documents intent so Phase 2 can implement without re-scoping.
+
+version: "0.1.0"
+phase: "1-audit"
+
+# ──────────────────────────────────────────────────────────────
+# Task-type taxonomy (aligns with usage_catalog.py TASK_TYPE_TAXONOMY)
+# ──────────────────────────────────────────────────────────────
+task_taxonomy:
+  primary:
+    - code_generation
+    - reasoning
+    - planning
+    - analysis
+    - summarization
+    - classification
+    - validation
+    - tool_routing
+  secondary:
+    - debugging
+    - retrieval
+    - orchestration
+    - monitoring
+    - ui_development
+
+# ──────────────────────────────────────────────────────────────
+# Benchmark Suites
+# ──────────────────────────────────────────────────────────────
+suites:
+
+  code_generation:
+    id: "bench-cg-001"
+    description: >
+      Evaluate model ability to generate correct, idiomatic, bug-free Python code.
+      Includes refactoring, API implementation, and test writing.
+    task_type: code_generation
+    priority: HIGH
+    target_agents:
+      - developer_ai
+      - ui_integration_agent
+      - auto_fix_agent
+      - technician_agent
+    candidate_models:
+      - qwen3-coder
+      - llama-3.3-70b-versatile
+      - poolside-laguna-m1
+    dataset_file: "benchmarks/suites/code_generation.jsonl"
+    evaluation_criteria:
+      - name: syntax_correctness
+        description: "Code parses and runs without syntax errors"
+        weight: 0.30
+      - name: functional_correctness
+        description: "Code produces correct output for given test cases"
+        weight: 0.40
+      - name: style_compliance
+        description: "Follows PEP-8 and project conventions"
+        weight: 0.15
+      - name: efficiency
+        description: "No obvious algorithmic inefficiencies"
+        weight: 0.15
+    stop_criteria:
+      max_cost_usd: 0.10
+      max_samples: 50
+    baseline_from: tests/minimal_model_test.py::simple_refactoring
+    status: defined       # defined | dataset_ready | runner_ready | complete
+
+  analysis:
+    id: "bench-an-001"
+    description: >
+      Evaluate model ability to analyse text, data, and system contexts.
+      Includes conflict detection, pattern recognition, and report generation.
+    task_type: analysis
+    priority: HIGH
+    target_agents:
+      - reflective_analyzer_agent
+      - truth_validator_agent
+      - cognitive_reasoning_agent
+      - system_concept_analyzer
+    candidate_models:
+      - nemotron-3-super-120b
+      - llama-3.3-70b-versatile
+      - gpt-oss-120b
+    dataset_file: "benchmarks/suites/analysis.jsonl"
+    evaluation_criteria:
+      - name: coverage
+        description: "Identifies all relevant issues/patterns in the input"
+        weight: 0.40
+      - name: accuracy
+        description: "Facts and conclusions are verifiably correct"
+        weight: 0.40
+      - name: clarity
+        description: "Output is clearly structured and actionable"
+        weight: 0.20
+    stop_criteria:
+      max_cost_usd: 0.10
+      max_samples: 40
+    baseline_from: tests/minimal_model_test.py::conflict_analysis
+    status: defined
+
+  planning:
+    id: "bench-pl-001"
+    description: >
+      Evaluate model ability to produce structured, actionable plans for
+      multi-step tasks including roadmaps, strategy documents, and task breakdowns.
+    task_type: planning
+    priority: MEDIUM
+    target_agents:
+      - architect_agent
+      - master_sommelier
+      - cognitive_reasoning_agent
+    candidate_models:
+      - nex-n2-pro
+      - nemotron-3-super-120b
+      - llama-3.3-70b-versatile
+    dataset_file: "benchmarks/suites/planning.jsonl"
+    evaluation_criteria:
+      - name: completeness
+        description: "All required steps are present"
+        weight: 0.35
+      - name: coherence
+        description: "Steps are logically ordered and free of contradictions"
+        weight: 0.35
+      - name: specificity
+        description: "Each step is concrete and actionable"
+        weight: 0.30
+    stop_criteria:
+      max_cost_usd: 0.15
+      max_samples: 30
+    status: defined
+
+  tool_routing:
+    id: "bench-tr-001"
+    description: >
+      Evaluate model ability to correctly route requests to the right tool,
+      agent, or sub-system based on task description.
+    task_type: tool_routing
+    priority: HIGH
+    target_agents:
+      - triage_agent
+      - master_sommelier
+    candidate_models:
+      - llama-3.1-8b-instant
+      - glm-4.5-air
+      - llama-3.3-70b-versatile
+    dataset_file: "benchmarks/suites/tool_routing.jsonl"
+    evaluation_criteria:
+      - name: routing_accuracy
+        description: "Correct tool/agent selected for given task"
+        weight: 0.60
+      - name: latency
+        description: "Response time within acceptable threshold"
+        weight: 0.25
+      - name: confidence_calibration
+        description: "Model expresses appropriate confidence in its choice"
+        weight: 0.15
+    stop_criteria:
+      max_cost_usd: 0.05
+      max_samples: 100
+    status: defined
+
+# ──────────────────────────────────────────────────────────────
+# Task-type → preferred model family matrix (Phase 1 audit finding)
+# Full scorecards to be produced in Phase 2/3.
+# ──────────────────────────────────────────────────────────────
+task_model_matrix:
+  code_generation:
+    preferred_family: "qwen3-coder / poolside-laguna-m1"
+    allowed_fallbacks: ["llama-3.3-70b-versatile"]
+    cost_class: free
+    risk_level: low
+
+  reasoning:
+    preferred_family: "nemotron-3-super-120b / gpt-oss-120b"
+    allowed_fallbacks: ["llama-3.3-70b-versatile"]
+    cost_class: free
+    risk_level: medium
+
+  planning:
+    preferred_family: "nex-n2-pro"
+    allowed_fallbacks: ["nemotron-3-super-120b", "llama-3.3-70b-versatile"]
+    cost_class: paid
+    risk_level: high
+
+  classification:
+    preferred_family: "llama-3.1-8b-instant / liquid-lfm-2.5-1.2b"
+    allowed_fallbacks: ["glm-4.5-air"]
+    cost_class: free
+    risk_level: low
+
+  analysis:
+    preferred_family: "nemotron-3-super-120b"
+    allowed_fallbacks: ["llama-3.3-70b-versatile"]
+    cost_class: free
+    risk_level: medium

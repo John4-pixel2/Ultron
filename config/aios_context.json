@@ -1,0 +1,14 @@
+{
+  "mission": "Build measurable AI learning systems with evidence-based validation",
+  "values": ["evidence-based", "bootstrap-first", "universal standards", "continuous learning"],
+  "team": ["You (founder)", "AI agents", "Swarm Orchestrator"],
+  "products": ["Bootstrap Simulation", "Universal Assessment", "Agentic Toolkit", "Hall of Agents"],
+  "capabilities": {
+    "monitoring_agents": true,
+    "simulation": true,
+    "measurement": true,
+    "decision_framework": true,
+    "swarm_orchestration": true,
+    "telegram_interface": true
+  }
+}

@@ -1,0 +1,5 @@
+{# This partial is used by htmx to refresh the table body after an action #}
+{% for acc in accounts %}
+    {# This re-uses the existing row partial for each account #}
+    {% include "partials/manager_account_row.html" %}
+{% endfor %}

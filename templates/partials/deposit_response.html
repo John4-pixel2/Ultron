@@ -1,0 +1,20 @@
+<!--
+  This template demonstrates Out-of-Band (OOB) swaps.
+  The primary content replaces the target specified in the form (#deposit-section).
+  The elements with hx-swap-oob="true" will replace other elements on the page matching their id.
+-->
+
+<!-- 1. Primary content: Replaces the form with the button again. -->
+<button hx-get="/api/deposit/form" hx-target="#deposit-section" hx-swap="innerHTML" class="w-full px-4 py-2 font-bold text-white bg-blue-600 rounded-md hover:bg-blue-700">
+    Deposit Money
+</button>
+
+<!-- 2. OOB Swap: Updates the balance display. -->
+<div id="balance-display" hx-swap-oob="true" class="text-4xl font-bold text-green-600 mt-2">
+    {{ balance }}
+</div>
+
+<!-- 3. OOB Swap: Updates the transaction history section. -->
+<div id="transaction-section" hx-swap-oob="true" class="space-y-4">
+    {% include "partials/transactions_table.html" %}
+</div>

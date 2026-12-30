@@ -1,0 +1,104 @@
+# Action Plan: CLI Development & System Enhancement
+
+# Overall Goal: Create a robust, well-documented, and AI-assisted banking framework
+# with efficient developer/manager CLI tools.
+
+# Current Phase: Stabilize Core Components & Build Foundational CLI Tools
+
+# --- STEP 1: Implement and Test `project_cli.py check ai-data` ---
+# Objective: Provide a working CLI command to quickly view AIDataCollector logs.
+# Why: Essential for monitoring data collection, debugging AI features, and giving immediate insight.
+#
+# Tasks:
+#   1.1. [DONE] Initial `project_cli.py` structure with `argparse` for `check ai-data`.
+#   1.2. [YOU ARE HERE] Refine `check_ai_data` function in `project_cli.py`:
+#        - Correctly locate `logs/ai_analysis/` directory.
+#        - List log files, find the most recent.
+#        - Read and parse JSON entries from the log file.
+#        - Implement `--last N` functionality to show N recent entries.
+#        - Provide clear, user-friendly output.
+#   1.3. [NEXT] Test the command thoroughly from your terminal:
+#        - `python project_cli.py check ai-data` (shows all from latest file)
+#        - `python project_cli.py check ai-data --last 5` (shows last 5 entries)
+#        - Test edge cases (no logs, empty logs, non-JSON lines).
+#   1.4. [AI ASSIST] Review and refine the output format for clarity and usefulness.
+#
+# Decision Point:
+#   - Does `check ai-data` work reliably and provide useful insights?
+#   - If YES: Proceed to Step 2.
+#   - If NO: Debug further. What specific errors or unexpected behavior are you seeing?
+#            (e.g., "File not found," "JSON parsing error," "Output is unreadable").
+#            Provide the exact error message and relevant log snippets.
+
+# --- STEP 2: Implement `project_cli.py readme update` ---
+# Objective: Automate README updates with experiment results.
+# Why: Keeps the "Atlas" (README) current, reduces manual work, ensures documentation reflects reality.
+#
+# Tasks:
+#   2.1. Create `update_readme.py` script (or integrate its logic into `project_cli.py`).
+#        - Function to find sections in README.md (e.g., using <!-- section_start -->).
+#        - Function to read content from a specified markdown file.
+#        - Function to replace content in the README.
+#   2.2. Add `readme update` subcommand to `project_cli.py`.
+#        - Arguments: `--section <name>`, `--file <path>`.
+#   2.3. Test: `python project_cli.py readme update --section experimente --file experiments/currency_experiment_results.md`
+#
+# Decision Point:
+#   - Can the README be updated reliably via the CLI?
+#   - If YES: Proceed.
+#   - If NO: Debug.
+
+# --- STEP 3: Implement `project_cli.py create experiment` ---
+# Objective: Streamline the creation of new experimental features.
+# Why: Ensures consistency, reduces boilerplate, integrates with FeatureManager.
+#
+# Tasks:
+#   3.1. Logic to create a new .py file in `experiments/` with a template.
+#   3.2. Logic to update `features.json` (via FeatureManager if it has an API, or directly).
+#   3.3. Add `create experiment` subcommand to `project_cli.py`.
+#        - Argument: `<experiment_name>`.
+#   3.4. Test.
+#
+# Decision Point:
+#   - Can new experiments be scaffolded quickly and correctly?
+#   - If YES: Proceed.
+#   - If NO: Debug.
+
+# --- STEP 4: Implement `project_cli.py test` ---
+# Objective: Centralize and simplify test execution.
+# Why: Improves developer workflow, makes it easy to run specific or all tests.
+#
+# Tasks:
+#   4.1. Logic to run `unittest` for different scopes (all, unit, integration, specific file).
+#        - Use `subprocess` module to call `python -m unittest ...`.
+#   4.2. Add `test` subcommand with arguments for scope.
+#   4.3. Test.
+#
+# Decision Point:
+#   - Can tests be run effectively via the CLI?
+#   - If YES: Proceed.
+#   - If NO: Debug.
+
+# --- STEP 5: Implement `project_cli.py feature` (Interface to FeatureManager) ---
+# Objective: Provide CLI control over feature lifecycle.
+# Why: Allows managers/developers to easily manage features without direct code/JSON edits.
+#
+# Tasks:
+#   5.1. Import and use `FeatureManager` class.
+#   5.2. Add `feature` subcommand with actions (list, enable, disable, integrate, show-notes).
+#   5.3. Test.
+#
+# Decision Point:
+#   - Can features be managed effectively via the CLI?
+#   - If YES: Phase 1 of CLI tools complete. Plan next phase.
+#   - If NO: Debug.
+
+# --- Future Steps (Beyond current phase) ---
+# - Enhance `check ai-data` with more sophisticated parsing and summarization.
+# - Add `project_cli.py logs view <module_name> [--last N]`
+# - Add `project_cli.py delete experiment <name>` (with safety checks).
+# - Consider interactive modes for some commands.
+# - AI integration: AI uses `project_cli.py` to perform actions or gather info.
+Our Iterative Process & "Action Plan" (Your Textfile Memory Idea):Yes, let's absolutely formalize this! Your idea of an "Action Plan" text file is excellent. It serves as our shared "memory" and roadmap.
+
+# Hauptbefehle zur Verwendung der CLI-Struktur: python project_cli.py check ai-data•python project_cli.py update readme --readme-file README.md --section-name TEST --source-file somefile.txt

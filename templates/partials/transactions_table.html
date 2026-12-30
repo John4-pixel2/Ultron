@@ -1,0 +1,30 @@
+<!-- This table will replace the 'Show History' button or be included by deposit_response.html -->
+<div class="p-4 bg-gray-50 border rounded-lg">
+    <h3 class="font-bold text-lg mb-2 text-gray-700">Last 5 Transactions</h3>
+    <div class="overflow-x-auto">
+        <table class="min-w-full text-sm text-left text-gray-600">
+            <thead class="text-xs text-gray-700 uppercase bg-gray-100">
+                <tr>
+                    <th scope="col" class="px-4 py-2">Date</th>
+                    <th scope="col" class="px-4 py-2">Type</th>
+                    <th scope="col" class="px-4 py-2 text-right">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if transactions %}
+                    {% for tx in transactions %}
+                    <tr class="bg-white border-b">
+                        <td class="px-4 py-2">{{ tx.timestamp.split(' ')[0] }}</td>
+                        <td class="px-4 py-2">{{ tx.type }}</td>
+                        <td class="px-4 py-2 text-right font-mono">{{ "%.2f"|format(tx.amount) }} {{ tx.currency }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="3" class="px-4 py-2 text-center text-gray-500">No transactions found.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>

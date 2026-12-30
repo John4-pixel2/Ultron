@@ -1,0 +1,64 @@
+{
+  "multi_agent_parallel": {
+    "enabled": true,
+    "mode": "skill_learning_lab",
+    "max_parallel_agents": 5,
+    "coordinator": "SwarmCoordinator",
+    "learning_framework": "UnifiedLearningFramework",
+    "context": "university_lab"
+  },
+  "autonomous_goals": {
+    "enabled": true,
+    "goal_discovery": true,
+    "skill_unlocking": true,
+    "feature_mapping": true,
+    "auto_assign_incomplete": true
+  },
+  "agents_config": {
+    "Sommelier": {
+      "role": "coordinator",
+      "skills": ["system_health", "strategy", "agent_coordination"],
+      "learning_mode": "active"
+    },
+    "Architect": {
+      "role": "explorer",
+      "skills": ["api_research", "technical_design", "implementation_planning"],
+      "learning_mode": "active"
+    },
+    "Writer": {
+      "role": "documenter",
+      "skills": ["documentation", "communication", "creative_writing"],
+      "learning_mode": "active"
+    },
+    "Analyst": {
+      "role": "researcher",
+      "skills": ["data_analysis", "external_research", "pattern_recognition"],
+      "learning_mode": "active"
+    },
+    "Auditor": {
+      "role": "validator",
+      "skills": ["code_audit", "security_analysis", "quality_assurance"],
+      "learning_mode": "active"
+    }
+  },
+  "skill_learning": {
+    "track_progress": true,
+    "auto_advancement": true,
+    "cross_agent_sharing": true,
+    "unified_framework_integration": true,
+    "learning_events_storage": "supabase"
+  },
+  "goal_mapping": {
+    "incomplete_goal_detection": true,
+    "necessary_feature_discovery": true,
+    "skill_gap_analysis": true,
+    "unlock_recommendations": true,
+    "priority_queue": true
+  },
+  "execution": {
+    "parallel_mode": true,
+    "conflict_resolution": "stigmergic",
+    "task_delegation": "intelligent",
+    "progress_tracking": "real_time"
+  }
+}

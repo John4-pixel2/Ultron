@@ -1,0 +1,25 @@
+
+🔑 GOOGLE GEMINI API SETUP
+==========================
+
+📝 SCHNELLANLEITUNG:
+1. https://aistudio.google.com/app/apikey
+2. Mit Google Account anmelden
+3. "Create API Key" klicken
+4. Key kopieren
+5. export GOOGLE_API_KEY=dein-key
+
+💰 KOSTEN:
+• Free Tier: 60 Anfragen/Minute
+• Danach: $0.50/1M Tokens
+• Günstiger als OpenRouter!
+
+🚀 START:
+export GOOGLE_API_KEY=dein-key
+python3 gemini_deep_agents.py
+
+✅ VORTEILE vs OpenRouter:
+• Kein Credit Kauf nötig
+• Funktioniert sofort
+• Günstiger für Tests
+• Hohe Qualität

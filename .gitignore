@@ -1,0 +1,206 @@
+# 🚀 Master Sommelier Engine - Git Ignore
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments
+.env
+.env.*
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Project Specific
+*.db
+*.sqlite
+*.sqlite3
+knowledge_sommelier.db
+strategic_goals.json
+.mission_data/
+logs/
+*.log
+
+# Node / Frontend
+node_modules/
+
+# Sandbox & Backups (keine Versionskontrolle)
+.sandbox/
+.ai_backups/
+
+# AI Models & Data
+models/
+*.pkl
+*.joblib
+*.bin
+*.safetensors
+.huggingface/
+
+# Streamlit
+.streamlit/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb
+
+# Testing
+.coverage
+.pytest_cache/
+htmlcov/
+.tox/
+.nox/
+
+# Documentation
+docs/_build/
+site/
+
+# Temporary
+tmp/
+temp/
+*.tmp
+*.temp
+
+# Security
+*.key
+*.pem
+*.crt
+secrets/
+!secrets/.gitkeep
+
+# Production
+.dockerignore
+docker-compose.override.yml
+
+# Nested repos (eigene .git — nicht einbetten)
+paperclip/
+taiga-clone/
+
+# Runtime state & agent caches (regenerieren sich)
+.knowledge/
+.learning_data/
+.sommelier_weinregal/
+.sommelier_plans/
+data/outcome_learning.jsonl
+data/outcome_batch_confirmation.json
+.sommelier_learning/
+.milestones/
+.learning/
+.evolutionary_lab/
+.improvement_engine/
+.harvester_data/
+.knowledge_base/
+.predictive_cache/
+.neural_cache/
+.bayesian_models/
+.unified_knowledge/
+.production/
+.standards/
+.kiro/
+.junie/
+.codebuddy/
+.claude/
+.continue/
+
+# Runtime state files
+.current_focus.json
+.wave_monitor_state.json
+.system_audit_registry.json
+.supabase_watchdog_state.json
+.structure_cache.json
+.strategic_control_cycle_*.json
+.proactive_learning_history.json
+.wd101_progress.json
+
+# Screenshots & media output
+vision_screenshots/
+screenshots/
+unified_screenshot_system/
+generated_images/
+
+# Large dirs & archives (zu groß für GitHub / Runtime-Daten)
+archive/
+_archive/
+integrations/
+frontend/
+hotel/
+observation_data/
+memory/
+learning_data/
+
+# Additional nested repos
+operator_ultron/
+notegpt_clone/
+multica/
+github.com-notegpt-clone/
+freellmapi/
+auto-browser/
+
+# Binaries & archives
+chromedriver-mac-arm64/
+chromedriver_mac64.zip
+*.zip
+
+# Root-level screenshots & runtime JSONs
+/*.png
+/*.jpg
+/*.jpeg
+/*.json
+
+# Orphaned nested repos (gitlinks without .gitmodules — broke CI checkout)
+.agents/skills/book-to-skill/
+system-prompts-and-models-of-ai-tools/
+
+# Swarm runtime state (approval queue + lock)
+data/swarm_approvals.json
+data/swarm_approvals.json.lock
+data/supabase_sync_state.json
+# Project OS v2 local runtime (usage ledger, budget)
+data/v2/
+
+# Runtime state / local data (not versioned)
+.ai_memory/decisions.json
+.mission_data/goals.json
+aqual_wisdom.sqlite
+data/audit_logs.jsonl
+data/goals.json
+data/success_metrics.json
+sandbox/learned_skills.json
+data/learning/

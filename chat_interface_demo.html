@@ -1,0 +1,974 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chat Interface with Code Preview</title>
+    <style>
+        /* Chat Container Styles */
+.chat-container {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-height: 80vh;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+}
+
+.chat-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.chat-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.chat-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.status-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #10b981;
+}
+
+.status-indicator.online {
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.status-text {
+    font-size: 0.875rem;
+    color: #64748b;
+}
+
+/* Chat Messages */
+.chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.message {
+    display: flex;
+    max-width: 70%;
+}
+
+.user-message {
+    align-self: flex-end;
+}
+
+.ai-message {
+    align-self: flex-start;
+}
+
+.message-content {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+}
+
+.user-message .message-content {
+    flex-direction: row-reverse;
+}
+
+.ai-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.ai-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.message-bubble {
+    padding: 12px 16px;
+    border-radius: 18px;
+    max-width: 100%;
+    word-wrap: break-word;
+}
+
+.user-message .message-bubble {
+    background: #007aff;
+    color: #ffffff;
+    border-bottom-right-radius: 4px;
+}
+
+.ai-message .message-bubble {
+    background: #f3f4f6;
+    color: #1f2937;
+    border-bottom-left-radius: 4px;
+}
+
+.message-text {
+    line-height: 1.5;
+    margin-bottom: 4px;
+}
+
+.message-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-top: 4px;
+}
+
+.user-message .message-meta {
+    justify-content: flex-end;
+}
+
+.timestamp {
+    opacity: 0.7;
+}
+
+.read-status {
+    color: #10b981;
+}
+
+.read-icon {
+    width: 16px;
+    height: 16px;
+}
+
+/* Message Actions */
+.message-actions {
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.message:hover .message-actions {
+    opacity: 1;
+}
+
+.action-button {
+    background: transparent;
+    border: none;
+    padding: 4px;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #64748b;
+    transition: all 0.2s;
+}
+
+.action-button:hover {
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+.action-button svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* Code Preview Styles */
+.code-preview {
+    margin: 8px 0;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #1e293b;
+    border: 1px solid #334155;
+}
+
+.code-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background: #334155;
+}
+
+.code-info {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.language-tag {
+    background: #3b82f6;
+    color: #ffffff;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.file-name {
+    color: #94a3b8;
+    font-size: 0.875rem;
+}
+
+.code-actions {
+    display: flex;
+    gap: 4px;
+}
+
+.code-action {
+    background: transparent;
+    border: 1px solid #475569;
+    color: #94a3b8;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.75rem;
+    transition: all 0.2s;
+}
+
+.code-action:hover {
+    background: #475569;
+    color: #ffffff;
+}
+
+.code-action svg {
+    width: 14px;
+    height: 14px;
+}
+
+.code-content {
+    padding: 16px;
+    overflow-x: auto;
+}
+
+.code-content pre {
+    margin: 0;
+    font-family: 'Fira Code', 'Monaco', 'Courier New', monospace;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: #e2e8f0;
+}
+
+/* Syntax Highlighting */
+.code-content .keyword { color: #f472b6; }
+.code-content .string { color: #86efac; }
+.code-content .number { color: #fcd34d; }
+.code-content .comment { color: #64748b; font-style: italic; }
+.code-content .function { color: #60a5fa; }
+
+/* Typing Indicator */
+.typing-indicator-container {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    max-width: 70%;
+}
+
+.typing-bubble {
+    background: #f3f4f6;
+    padding: 12px 16px;
+    border-radius: 18px;
+    border-bottom-left-radius: 4px;
+}
+
+.typing-indicator {
+    display: flex;
+    gap: 4px;
+}
+
+.typing-indicator span {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #64748b;
+    animation: typing 1.4s infinite ease-in-out;
+}
+
+.typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+.typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+
+@keyframes typing {
+    0%, 80%, 100% { transform: scale(0.8); opacity: 0.5; }
+    40% { transform: scale(1); opacity: 1; }
+}
+
+/* Input Area */
+.chat-input-container {
+    padding: 16px 20px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+}
+
+.input-wrapper {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 24px;
+    padding: 12px 16px;
+    transition: border-color 0.2s;
+}
+
+.input-wrapper:focus-within {
+    border-color: #007aff;
+}
+
+.chat-input {
+    flex: 1;
+    border: none;
+    outline: none;
+    resize: none;
+    font-family: inherit;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    background: transparent;
+    max-height: 120px;
+}
+
+.chat-input::placeholder {
+    color: #94a3b8;
+}
+
+.send-button {
+    background: #007aff;
+    border: none;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.send-button:hover {
+    background: #0056b3;
+}
+
+.send-button:disabled {
+    background: #94a3b8;
+    cursor: not-allowed;
+}
+
+.send-icon {
+    width: 20px;
+    height: 20px;
+    color: #ffffff;
+}
+
+.input-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.attachment-button {
+    background: transparent;
+    border: none;
+    padding: 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    color: #64748b;
+    transition: all 0.2s;
+}
+
+.attachment-button:hover {
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+.attachment-button svg {
+    width: 20px;
+    height: 20px;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .chat-container {
+        height: 100vh;
+        max-height: 100vh;
+        border-radius: 0;
+    }
+
+    .chat-messages {
+        padding: 12px;
+    }
+
+    .message {
+        max-width: 85%;
+    }
+
+    .chat-input-container {
+        padding: 12px;
+    }
+
+    .input-wrapper {
+        padding: 8px 12px;
+    }
+}
+
+/* Dark Mode */
+@media (prefers-color-scheme: dark) {
+    .chat-container {
+        background: #1e293b;
+        color: #e2e8f0;
+    }
+
+    .chat-header {
+        background: #334155;
+        border-bottom-color: #475569;
+    }
+
+    .chat-title {
+        color: #e2e8f0;
+    }
+
+    .chat-messages {
+        background: #1e293b;
+    }
+
+    .ai-message .message-bubble {
+        background: #334155;
+        color: #e2e8f0;
+    }
+
+    .chat-input-container {
+        background: #334155;
+        border-top-color: #475569;
+    }
+
+    .input-wrapper {
+        background: #1e293b;
+        border-color: #475569;
+    }
+
+    .chat-input::placeholder {
+        color: #64748b;
+    }
+}
+    </style>
+</head>
+<body>
+    <div class="chat-container" id="chatContainer">
+        <div class="chat-header">
+            <div class="chat-title">AI Assistant</div>
+            <div class="chat-status">
+                <span class="status-indicator online"></span>
+                <span class="status-text">Online</span>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <!-- Welcome message -->
+                <div class="message user-message">
+                    <div class="message-content">
+                        <div class="message-bubble">
+                            <div class="message-text">Can you show me how to create a Python function?</div>
+                        </div>
+                        <div class="message-meta">
+                            <span class="timestamp">21:28</span>
+                            <span class="read-status">
+                                <svg class="read-icon" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                                </svg>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="message ai-message">
+                    <div class="message-content">
+                        <div class="ai-avatar">
+                            <div style="width: 32px; height: 32px; border-radius: 50%; background: #007aff; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold;">AI</div>
+                        </div>
+                        <div class="message-bubble">
+                            <div class="message-text">Sure! Here's a simple Python function:</div>
+
+                    <div class="code-preview" data-language="python">
+                        <div class="code-header">
+                            <div class="code-info">
+                                <span class="language-tag">python</span>
+                                <span class="file-name">example.python</span>
+                            </div>
+                            <div class="code-actions">
+                                <button class="code-action copy-code" title="Copy code">
+                                    <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/>
+                                    </svg>
+                                </button>
+                                <button class="code-action run-code" title="Run code">
+                                    <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M8 5v14l11-7z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="code-content">
+                            <pre><code class="language-python">def greet_user(name):
+    """Greet a user with their name."""
+    return f"Hello, {{name}}! Welcome to our app."
+
+# Example usage
+result = greet_user("Alice")
+print(result)  # Output: Hello, Alice! Welcome to our app.</code></pre>
+                        </div>
+                    </div>
+
+                        </div>
+                        <div class="message-meta">
+                            <span class="timestamp">21:28</span>
+                            <div class="message-actions">
+                                <button class="action-button copy-button" title="Copy message">
+                                    <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/>
+                                    </svg>
+                                </button>
+                                <button class="action-button regenerate-button" title="Regenerate response">
+                                    <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="message user-message">
+                    <div class="message-content">
+                        <div class="message-bubble">
+                            <div class="message-text">That's great! Can you also show me a JavaScript version?</div>
+                        </div>
+                        <div class="message-meta">
+                            <span class="timestamp">21:28</span>
+                            <span class="read-status">
+                                <svg class="read-icon" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                                </svg>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="message ai-message">
+                    <div class="message-content">
+                        <div class="ai-avatar">
+                            <div style="width: 32px; height: 32px; border-radius: 50%; background: #007aff; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold;">AI</div>
+                        </div>
+                        <div class="message-bubble">
+                            <div class="message-text">Here's the JavaScript equivalent:</div>
+
+                    <div class="code-preview" data-language="javascript">
+                        <div class="code-header">
+                            <div class="code-info">
+                                <span class="language-tag">javascript</span>
+                                <span class="file-name">example.javascript</span>
+                            </div>
+                            <div class="code-actions">
+                                <button class="code-action copy-code" title="Copy code">
+                                    <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/>
+                                    </svg>
+                                </button>
+                                <button class="code-action run-code" title="Run code">
+                                    <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M8 5v14l11-7z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="code-content">
+                            <pre><code class="language-javascript">function greetUser(name) {
+    return `Hello, ${{name}}! Welcome to our app.`;
+}
+
+// Example usage
+const result = greetUser('Alice');
+console.log(result); // Output: Hello, Alice! Welcome to our app.</code></pre>
+                        </div>
+                    </div>
+
+                        </div>
+                        <div class="message-meta">
+                            <span class="timestamp">21:28</span>
+                            <div class="message-actions">
+                                <button class="action-button copy-button" title="Copy message">
+                                    <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/>
+                                    </svg>
+                                </button>
+                                <button class="action-button regenerate-button" title="Regenerate response">
+                                    <svg viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            <div class="message ai-message">
+                <div class="message-content">
+                    <div class="ai-avatar">
+                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #007aff; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold;">AI</div>
+                    </div>
+                    <div class="message-bubble">
+                        <div class="message-text">Hello! I'm your AI assistant. I can help you with coding, analysis, and provide code examples. Try asking me to write some code!</div>
+                    </div>
+                    <div class="message-meta">
+                        <span class="timestamp">21:28</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-input-container">
+            <div class="input-wrapper">
+                <textarea
+                    class="chat-input"
+                    id="chatInput"
+                    placeholder="Type your message..."
+                    rows="1"
+                    maxlength="2000"
+                ></textarea>
+                <button class="send-button" id="sendButton" type="button">
+                    <svg class="send-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Chat Interface Interactions
+class ChatInterface {
+    constructor() {
+        this.chatContainer = document.getElementById('chatContainer');
+        this.chatMessages = document.getElementById('chatMessages');
+        this.chatInput = document.getElementById('chatInput');
+        this.sendButton = document.getElementById('sendButton');
+
+        this.initEventListeners();
+        this.initAutoResize();
+        this.initKeyboardShortcuts();
+    }
+
+    initEventListeners() {
+        // Send button click
+        this.sendButton.addEventListener('click', () => this.sendMessage());
+
+        // Input field events
+        this.chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                this.sendMessage();
+            }
+        });
+
+        this.chatInput.addEventListener('input', () => {
+            this.updateSendButton();
+            this.showTypingIndicator();
+        });
+
+        // Message actions
+        this.chatMessages.addEventListener('click', (e) => {
+            if (e.target.closest('.copy-button')) {
+                this.copyMessage(e.target.closest('.message'));
+            } else if (e.target.closest('.regenerate-button')) {
+                this.regenerateMessage(e.target.closest('.message'));
+            } else if (e.target.closest('.copy-code')) {
+                this.copyCode(e.target.closest('.code-preview'));
+            } else if (e.target.closest('.run-code')) {
+                this.runCode(e.target.closest('.code-preview'));
+            }
+        });
+    }
+
+    initAutoResize() {
+        this.chatInput.addEventListener('input', () => {
+            this.chatInput.style.height = 'auto';
+            this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 120) + 'px';
+        });
+    }
+
+    initKeyboardShortcuts() {
+        document.addEventListener('keydown', (e) => {
+            // Ctrl/Cmd + K to clear chat
+            if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+                e.preventDefault();
+                this.clearChat();
+            }
+
+            // Ctrl/Cmd + / to focus input
+            if ((e.ctrlKey || e.metaKey) && e.key === '/') {
+                e.preventDefault();
+                this.chatInput.focus();
+            }
+        });
+    }
+
+    sendMessage() {
+        const message = this.chatInput.value.trim();
+        if (!message) return;
+
+        // Add user message
+        this.addMessage('user', message);
+
+        // Clear input
+        this.chatInput.value = '';
+        this.chatInput.style.height = 'auto';
+        this.updateSendButton();
+
+        // Show typing indicator
+        this.showTypingIndicator();
+
+        // Simulate AI response
+        setTimeout(() => {
+            this.hideTypingIndicator();
+            this.addMessage('ai', this.generateAIResponse(message));
+        }, 1500);
+    }
+
+    addMessage(type, content, options = {}) {
+        const messageId = 'msg_' + Date.now();
+        const messageElement = document.createElement('div');
+        messageElement.className = `message ${type}-message`;
+        messageElement.dataset.messageId = messageId;
+
+        // Parse content for code blocks
+        const parsedContent = this.parseContent(content);
+
+        messageElement.innerHTML = this.getMessageTemplate(type, parsedContent, messageId, options);
+
+        this.chatMessages.appendChild(messageElement);
+        this.scrollToBottom();
+
+        return messageId;
+    }
+
+    parseContent(content) {
+        const codeBlockRegex = /```([\s\S]*?)```/g;
+        const inlineCodeRegex = /`([^`]+)`/g;
+
+        let hasCode = false;
+        let codeBlocks = [];
+
+        // Extract code blocks
+        content = content.replace(codeBlockRegex, (match, code) => {
+            hasCode = true;
+            const codeId = 'code_' + Date.now() + '_' + codeBlocks.length;
+            codeBlocks.push({
+                id: codeId,
+                content: code.trim(),
+                language: this.detectLanguage(code)
+            });
+            return `__CODE_BLOCK_${codeId}__`;
+        });
+
+        // Convert inline code
+        content = content.replace(inlineCode, '<code>$1</code>');
+
+        return {
+            text: content,
+            hasCode: hasCode,
+            codeBlocks: codeBlocks
+        };
+    }
+
+    getMessageTemplate(type, parsedContent, messageId, options) {
+        const timestamp = new Date().toLocaleTimeString();
+
+        if (type === 'user') {
+            return `
+                <div class="message-content">
+                    <div class="message-bubble">
+                        <div class="message-text">${parsedContent.text}</div>
+                        ${parsedContent.codeBlocks.map(block => this.getCodePreviewTemplate(block)).join('')}
+                    </div>
+                    <div class="message-meta">
+                        <span class="timestamp">${timestamp}</span>
+                        <span class="read-status">
+                            <svg class="read-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                            </svg>
+                        </span>
+                    </div>
+                </div>
+            `;
+        } else {
+            return `
+                <div class="message-content">
+                    <div class="ai-avatar">
+                        <img src="/static/images/ai-avatar.png" alt="AI Assistant" />
+                    </div>
+                    <div class="message-bubble">
+                        <div class="message-text">${parsedContent.text}</div>
+                        ${parsedContent.codeBlocks.map(block => this.getCodePreviewTemplate(block)).join('')}
+                    </div>
+                    <div class="message-meta">
+                        <span class="timestamp">${timestamp}</span>
+                        <div class="message-actions">
+                            <button class="action-button copy-button" title="Copy message">
+                                <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/>
+                                </svg>
+                            </button>
+                            <button class="action-button regenerate-button" title="Regenerate response">
+                                <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+    }
+
+    getCodePreviewTemplate(codeBlock) {
+        return `
+            <div class="code-preview" data-language="${codeBlock.language}">
+                <div class="code-header">
+                    <div class="code-info">
+                        <span class="language-tag">${codeBlock.language}</span>
+                        <span class="file-name">code.${codeBlock.language}</span>
+                    </div>
+                    <div class="code-actions">
+                        <button class="code-action copy-code" title="Copy code">
+                            <svg viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/>
+                            </svg>
+                        </button>
+                        <button class="code-action run-code" title="Run code">
+                            <svg viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="code-content">
+                    <pre><code class="language-${codeBlock.language}">${this.escapeHtml(codeBlock.content)}</code></pre>
+                </div>
+            </div>
+        `;
+    }
+
+    detectLanguage(code) {
+        // Simple language detection
+        if (code.includes('def ') || code.includes('import ') || code.includes('class ')) {
+            return 'python';
+        } else if (code.includes('function ') || code.includes('const ') || code.includes('let ')) {
+            return 'javascript';
+        } else if (code.includes('<html>') || code.includes('<div>')) {
+            return 'html';
+        } else if (code.includes('{') && code.includes('}')) {
+            return 'json';
+        } else {
+            return 'text';
+        }
+    }
+
+    escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    updateSendButton() {
+        const hasText = this.chatInput.value.trim().length > 0;
+        this.sendButton.disabled = !hasText;
+    }
+
+    showTypingIndicator() {
+        // Show typing indicator logic here
+    }
+
+    hideTypingIndicator() {
+        // Hide typing indicator logic here
+    }
+
+    scrollToBottom() {
+        this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
+    }
+
+    copyMessage(messageElement) {
+        const textElement = messageElement.querySelector('.message-text');
+        const text = textElement.textContent;
+
+        navigator.clipboard.writeText(text).then(() => {
+            this.showToast('Message copied to clipboard');
+        });
+    }
+
+    copyCode(codeElement) {
+        const codeContent = codeElement.querySelector('.code-content code');
+        const code = codeContent.textContent;
+
+        navigator.clipboard.writeText(code).then(() => {
+            this.showToast('Code copied to clipboard');
+        });
+    }
+
+    runCode(codeElement) {
+        const codeContent = codeElement.querySelector('.code-content code');
+        const code = codeContent.textContent;
+        const language = codeElement.dataset.language;
+
+        // Implement code execution logic here
+        this.showToast(`Running ${language} code...`);
+    }
+
+    regenerateMessage(messageElement) {
+        // Implement message regeneration logic here
+        this.showToast('Regenerating response...');
+    }
+
+    clearChat() {
+        this.chatMessages.innerHTML = '';
+        this.showToast('Chat cleared');
+    }
+
+    showToast(message) {
+        // Implement toast notification here
+        console.log('Toast:', message);
+    }
+
+    generateAIResponse(userMessage) {
+        // Simple AI response generation
+        const responses = [
+            "I understand your question. Let me help you with that.",
+            "That's an interesting point! Here's what I think...",
+            "I can help you with that. Let me provide some guidance.",
+            "Great question! Here's my response..."
+        ];
+
+        return responses[Math.floor(Math.random() * responses.length)];
+    }
+}
+
+// Initialize chat interface
+document.addEventListener('DOMContentLoaded', () => {
+    new ChatInterface();
+});
+    </script>
+</body>
+</html>

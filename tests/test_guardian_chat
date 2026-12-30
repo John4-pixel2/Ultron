@@ -1,0 +1,145 @@
+
+# ULTRA-SAFE TEST HEADER (ADDED BY SECURITY NET)
+import os
+os.environ["GROQ_API_KEY"] = os.environ.get("GROQ_API_KEY", "fallback_key")
+print("🛡️  SECURITY NET: Test environment secured")
+
+
+import unittest
+from unittest.mock import patch, MagicMock
+from io import StringIO
+import sys
+import os
+
+# --- Path Setup ---
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS_DIR = os.path.join(PROJECT_ROOT, 'tools')
+
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
+
+# Import the functions we want to test and the classes we need to mock
+from tools.share_with_ai import chat_with_groq, Groq
+
+class TestGuardianChat(unittest.TestCase):
+    """Tests the interactive workflow of the Project Guardian."""
+
+    def _create_mock_api_response(self, content: str, tool_calls: list = None):
+        message = MagicMock()
+        message.content = content
+        message.tool_calls = tool_calls
+        message.model_dump.return_value = {
+            "role": "assistant",
+            "content": content,
+            "tool_calls": tool_calls
+        }
+        return MagicMock(choices=[MagicMock(message=message)])
+
+    def _create_mock_tool_call(self, tool_id: str, function_name: str, arguments: str):
+        tool_call = MagicMock()
+        tool_call.id = tool_id
+        tool_call.function.name = function_name
+        tool_call.function.arguments = arguments
+        return tool_call
+
+    @patch('tools.share_with_ai.Groq')
+    def test_chat_with_groq_returns_simple_response(self, mock_groq_class):
+        """
+        Test 1: Validates that chat_with_groq correctly processes and returns a simple text response from the mocked API.
+        This ensures the basic conversational loop is working.
+        """
+        print("\n--- Testing: Guardian Chat - Simple Response ---")
+        # 1. Setup the mock
+        mock_client_instance = MagicMock()
+        mock_groq_class.return_value = mock_client_instance
+
+        # Mock the response from the 'chat.completions.create' call
+        mock_api_response = self._create_mock_api_response(content="Hello from the mock AI!")
+        mock_client_instance.chat.completions.create.return_value = mock_api_response
+
+        # 2. Run the function to be tested
+        user_input = "Hello, can you hear me?"
+        response_content, tool_calls = chat_with_groq(mock_client_instance, [], user_input)
+
+        # 3. Assert the results
+        mock_client_instance.chat.completions.create.assert_called_once()
+        self.assertEqual(response_content, "Hello from the mock AI!")
+        self.assertIsNone(tool_calls)
+        print("✓ Test 1 passed: Simple response correctly handled.")
+
+    @patch('tools.share_with_ai.read_file')
+    def test_chat_with_groq_uses_tool_to_answer_question(self, mock_read_file):
+        """
+        Test 2: Validates that the agent correctly uses a tool (`read_file`) to answer a question.
+        This confirms the agent's ability to gather context before responding.
+        """
+        print("\n--- Testing: Guardian Chat - Tool Usage ---")
+        # 1. Setup the mock
+        mock_client_instance = MagicMock()
+        mock_read_file.return_value = "This is the content of the README file."
+
+        # Mock the sequence of API responses:
+        # - First response: AI decides to call the 'read_file' tool.
+        # - Second response: AI uses the tool's output to formulate a text answer.
+        tool_call_response = self._create_mock_api_response(
+            content=None,
+            tool_calls=[self._create_mock_tool_call("t1", "read_file", '{"file_path": "README.md"}')]
+        )
+        final_text_response = self._create_mock_api_response(
+            content="The README says: This is the content of the README file."
+        )
+        mock_client_instance.chat.completions.create.side_effect = [tool_call_response, final_text_response]
+
+        # 2. Run the function - first call
+        user_input = "What does the README say?"
+        _, tool_calls_returned = chat_with_groq(mock_client_instance, [], user_input)
+
+        # 3. Assert the first part (tool call)
+        self.assertIsNotNone(tool_calls_returned)
+        self.assertEqual(tool_calls_returned[0].function.name, "read_file")
+        mock_read_file.assert_called_once_with(file_path='README.md')
+        print("✓ Test 2 passed: Agent correctly identified and called the 'read_file' tool.")
+
+    @patch('tools.share_with_ai.propose_code_change')
+    @patch('tools.share_with_ai.read_file')
+    def test_chat_with_groq_follows_strategic_workflow(self, mock_read_file, mock_propose_change):
+        """
+        Test 3: Validates the agent's ability to follow a multi-step strategic workflow.
+        1. Read a file for context.
+        2. Propose a change based on that context.
+        This directly tests the core requirement of a helpful Guardian.
+        """
+        print("\n--- Testing: Guardian Chat - Strategic Workflow ---")
+        # 1. Setup mocks
+        mock_client_instance = MagicMock()
+        mock_read_file.return_value = "def old_function():\n    pass"
+        mock_propose_change.return_value = "Change was proposed and is pending user approval."
+
+        # Mock the sequence of API responses
+        # - First, AI decides to read the file.
+        # - Second, AI decides to propose a change based on the file content.
+        read_call_response = self._create_mock_api_response(
+            content=None,
+            tool_calls=[self._create_mock_tool_call("t1", "read_file", '{"file_path": "src/auth/login.py"}')]
+        )
+        propose_call_response = self._create_mock_api_response(
+            content=None,
+            tool_calls=[self._create_mock_tool_call("t2", "propose_code_change", '{"file_path": "src/auth/login.py", "instruction": "Refactor this function to be more modern."}')]
+        )
+        mock_client_instance.chat.completions.create.side_effect = [read_call_response, propose_call_response]
+
+        # 2. Run the chat function twice to simulate the full conversation flow
+        user_input = "Please analyze and improve src/auth/login.py"
+        chat_history = []
+
+        # First turn: AI should decide to read the file
+        _, tool_calls1 = chat_with_groq(mock_client_instance, chat_history, user_input)
+        self.assertEqual(tool_calls1[0].function.name, "read_file")
+
+        # Second turn: AI should now propose a change
+        _, tool_calls2 = chat_with_groq(mock_client_instance, chat_history, user_input)
+        self.assertEqual(tool_calls2[0].function.name, "propose_code_change")
+
+        print("✓ Test 3 passed: Agent successfully followed the Analyze -> Propose workflow.")

@@ -1,0 +1,149 @@
+<!-- This is the single, unified dashboard for all users -->
+<style>
+    .dashboard-grid {
+        display: grid;
+        grid-template-columns: 240px 1fr;
+        grid-template-rows: 80px 1fr;
+        grid-template-areas:
+            "header header"
+            "sidebar main-content";
+        gap: 20px;
+        width: 100%;
+        min-height: 100vh;
+        background-color: #f7fafc;
+    }
+    .grid-header { grid-area: header; background-color: white; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; }
+    .grid-sidebar { grid-area: sidebar; background-color: white; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .grid-main-content { grid-area: main-content; overflow-y: auto; padding: 1rem; }
+
+    @media (max-width: 768px) {
+        .dashboard-grid {
+            grid-template-columns: 1fr;
+            grid-template-rows: auto auto 1fr;
+            grid-template-areas: "header" "sidebar" "main-content";
+        }
+    }
+</style>
+
+<div class="dashboard-grid text-gray-800">
+    <!-- Header Area -->
+    <div class="grid-header">
+        <h2 class="text-2xl font-bold">AI-Powered Banking Framework</h2>
+        <div class="flex items-center space-x-4">
+            <!-- Language Selector Dropdown -->
+            <div class="relative" x-data="{ open: false }">
+                <button @click="open = !open" class="flex items-center space-x-1 text-sm font-medium text-gray-600 hover:text-gray-800">
+                    <span>🌐 Language</span>
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                </button>
+                <div x-show="open" @click.away="open = false"
+                     class="absolute right-0 mt-2 w-40 bg-white rounded-md shadow-lg py-1 z-20"
+                     x-transition:enter="transition ease-out duration-200"
+                     x-transition:enter-start="opacity-0 transform scale-95"
+                     x-transition:enter-end="opacity-100 transform scale-100"
+                     x-transition:leave="transition ease-in duration-75"
+                     x-transition:leave-start="opacity-100 transform scale-100"
+                     x-transition:leave-end="opacity-0 transform scale-95">
+                    <button hx-post="/set-language" hx-vals='{"language": "English"}' hx-target="body" hx-swap="innerHTML" class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">English</button>
+                    <button hx-post="/set-language" hx-vals='{"language": "Deutsch"}' hx-target="body" hx-swap="innerHTML" class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Deutsch</button>
+                    <button hx-post="/set-language" hx-vals='{"language": "Русский"}' hx-target="body" hx-swap="innerHTML" class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Русский</button>
+                </div>
+            </div>
+            <button hx-post="/logout" hx-target="body" hx-swap="innerHTML"
+                    class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded text-sm">
+                Logout
+            </button>
+        </div>
+    </div>
+
+    <!-- Sidebar Area -->
+    <div class="grid-sidebar">
+        <h3 class="text-lg font-semibold mb-4">Navigation</h3>
+        <ul id="main-navigation" class="space-y-2">
+            <li><span class="text-blue-600 font-semibold cursor-pointer hover:underline">Dashboard</span></li>
+            <li><span class="text-gray-500 cursor-not-allowed">Accounts</span></li>
+            <li><span class="text-gray-500 cursor-not-allowed">Analytics</span></li>
+            <li><span class="text-gray-500 cursor-not-allowed">Settings</span></li>
+        </ul>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="grid-main-content">
+        {# NEW: Visual indicator for developer mode #}
+        {% if user.is_developer %}
+            <div class="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 mb-4 rounded-md" role="alert">
+                <p class="font-bold">Developer Mode</p>
+                <p>You have access to advanced development tools. Changes may affect the system directly.</p>
+            </div>
+        {% endif %}
+        {% if user.is_manager %}
+            {# If the user is a manager, include the specific manager content #}
+            <div class="bg-white p-6 rounded-lg shadow-md h-full">
+                <h3 class="text-xl font-semibold mb-4">Customer Accounts Management</h3>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full bg-white border">
+                        <thead class="bg-gray-200">
+                            <tr>
+                                <th class="py-2 px-4 border-b text-left">Owner</th>
+                                <th class="py-2 px-4 border-b text-left">Customer No.</th>
+                                <th class="py-2 px-4 border-b text-right">Balance</th>
+                                <th class="py-2 px-4 border-b text-center">AI Active</th>
+                                <th class="py-2 px-4 border-b text-center">AI Assistant</th>
+                            </tr>
+                        </thead>
+                        <tbody id="customer-accounts-body">
+                            {% for acc in accounts %}
+                                {% include "partials/manager_account_row.html" %}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% else %}
+            {# Otherwise, show the standard customer dashboard content #}
+            <div class="bg-white p-6 rounded-lg shadow-md h-full">
+                <h3 class="text-xl font-semibold mb-4">Welcome, {{ user.owner }}!</h3>
+                <div class="mb-6 p-4 border rounded-lg bg-blue-50">
+                    <h4 class="font-bold text-lg text-blue-800">Total Balance</h4>
+                    <p class="text-3xl font-light text-blue-900">{{ display_balance(user) }}</p>
+                </div>
+                <div class="mb-6">
+                    <h4 class="font-semibold mb-2">Sub-Accounts</h4>
+                    <ul class="list-disc list-inside bg-gray-50 p-4 rounded">
+                        {% for name, balance in user.sub_accounts.items() %}
+                        <li class="flex justify-between">
+                            <span>{{ name }}</span>
+                            <span class="font-mono">{{ "%.2f"|format(balance) }} €</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-semibold mb-2">Recent Transactions</h4>
+                    <div class="overflow-y-auto h-64 border rounded p-2 bg-gray-50">
+                        <table class="min-w-full text-sm">
+                            <thead class="text-left">
+                                <tr class="border-b">
+                                    <th class="py-1 font-normal text-gray-600">Date</th>
+                                    <th class="py-1 font-normal text-gray-600">Type</th>
+                                    <th class="py-1 font-normal text-gray-600 text-right">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for tx in user.transaction_history[-10:] | reverse %}
+                                <tr class="border-t">
+                                    <td class="py-2 text-gray-500">{{ tx.timestamp }}</td>
+                                    <td>{{ tx.type }}</td>
+                                    <td class="text-right font-mono">{{ "%.2f"|format(tx.amount) }} {{ tx.get('currency', 'EUR') }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="3" class="py-2 text-gray-500">No transactions found.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>

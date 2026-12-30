@@ -1,0 +1,22 @@
+[
+  {
+    "timestamp": "2025-09-27T01:17:46.417855",
+    "error_type": "TestFailure",
+    "error_message": "Test test_summarization_with_fallback_client FAILED [ 13%] failed",
+    "solution": "Generic solution for TestFailure: Check implementation and parameters",
+    "success": true,
+    "context": {
+      "test_file": "tests/unit/"
+    }
+  },
+  {
+    "timestamp": "2025-09-27T01:17:46.419232",
+    "error_type": "AssertionError",
+    "error_message": "E   AssertionError: 'Fallback client response' not found in '--- File: test_file.py ---\\nError: Could not read file.\\n'",
+    "solution": "Check test expectations and mock setups. Context: unknown",
+    "success": true,
+    "context": {
+      "test_file": "tests/unit/"
+    }
+  }
+]

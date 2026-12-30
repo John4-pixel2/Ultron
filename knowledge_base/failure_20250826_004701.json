@@ -1,0 +1,33 @@
+{
+  "prompt": "Analyze the current project state based on the `project_status.json` file. Provide a summary of the Pylint score, identify the file with the most issues, and suggest one concrete refactoring action.",
+  "failed_solution": "```\nimport json\n\nwith open('project_status.json') as f:\n    project_status = json.load(f)\n\npylint_score = project_status['pylint_score']\nprint(f'Pylint score: {pylint_score:.2f}')\n\nrefactoring_candidates = project_status['refactoring_candidates_failed_ai']\nfile_with_most_issues = max(refactoring_candidates, key=lambda x: len(refactoring_candidates[x]))\nprint(f'File with the most issues: {file_with_most_issues}')\n\nrefactoring_action = refactoring_candidates[file_with_most_issues][0]\nprint(f'Refactoring action: {refactoring_action}')\n```",
+  "rejection_reason": "Guardian rejected: Proposed fix failed the test suite.",
+  "keywords": [
+    "suggest",
+    "identify",
+    "one",
+    "based",
+    "issues,",
+    "refactoring",
+    "most",
+    "file.",
+    "file",
+    "a",
+    "summary",
+    "current",
+    "analyze",
+    "of",
+    "`project_status.json`",
+    "action.",
+    "with",
+    "and",
+    "project",
+    "score,",
+    "the",
+    "provide",
+    "pylint",
+    "on",
+    "concrete",
+    "state"
+  ]
+}

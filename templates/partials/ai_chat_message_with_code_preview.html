@@ -1,0 +1,73 @@
+<!-- /Users/johannesschreiber/PycharmProjects/PythonProject10/templates/partials/ai_chat_message_with_code_preview.html -->
+<div class="text-left my-2 w-full">
+    <div class="text-xs text-gray-500 font-semibold mb-1 ml-2">[ {{ expert_name }} ]</div>
+    <div class="ai-message-content bg-white text-gray-800 p-4 rounded-lg inline-block max-w-2xl shadow-sm">
+        <p class="mb-3">{{ explanation }}</p>
+
+        <!-- The container for the interactive preview -->
+        <div id="preview-{{ preview_id }}" class="border rounded-md bg-gray-50 text-sm">
+            <div class="p-3 border-b">
+                <p class="text-sm font-semibold text-gray-700">Code Change Proposal for: <code>{{ file_path }}</code></p>
+            </div>
+
+            <!-- Tab Navigation -->
+            <div class="border-b border-gray-200">
+                <nav class="-mb-px flex space-x-4 px-3" aria-label="Tabs">
+                    <button onclick="showTab('{{ preview_id }}', 'before')" class="tab-button-{{ preview_id }} whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm border-blue-500 text-blue-600">
+                        Before
+                    </button>
+                    <button onclick="showTab('{{ preview_id }}', 'after')" class="tab-button-{{ preview_id }} whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                        After
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Tab Content -->
+            <div class="p-3 max-h-64 overflow-y-auto">
+                <div id="tab-content-before-{{ preview_id }}" class="tab-content-{{ preview_id }}">
+                    <pre class="text-xs whitespace-pre-wrap"><code>{{ original_code | e }}</code></pre>
+                </div>
+                <div id="tab-content-after-{{ preview_id }}" class="tab-content-{{ preview_id }}" style="display: none;">
+                    <pre class="text-xs whitespace-pre-wrap"><code>{{ new_code | e }}</code></pre>
+                </div>
+            </div>
+
+            <div class="p-3 bg-gray-100 border-t flex justify-end space-x-2">
+                <button onclick="document.getElementById('preview-{{ preview_id }}').innerHTML = '<div class=\'p-3\'><p class=\'text-sm text-gray-500\'>Change discarded.</p></div>'"
+                        class="text-xs bg-white hover:bg-gray-200 border border-gray-300 text-gray-700 font-semibold py-1 px-3 rounded-md transition-colors">
+                    Discard
+                </button>
+                <button hx-post="/ai/apply-code-change"
+                        hx-vals='{"file_path": "{{ file_path }}", "new_code": {{ new_code|tojson|safe }} }'
+                        hx-target="#preview-{{ preview_id }}"
+                        hx-swap="innerHTML"
+                        class="text-xs bg-blue-600 hover:bg-blue-700 text-white font-bold py-1 px-3 rounded-md transition-colors">
+                    Apply Change
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function showTab(previewId, tabName) {
+        // Hide all tab content for this specific preview
+        document.querySelectorAll('.tab-content-' + previewId).forEach(function(tabContent) {
+            tabContent.style.display = 'none';
+        });
+
+        // De-style all tab buttons for this specific preview
+        document.querySelectorAll('.tab-button-' + previewId).forEach(function(tabButton) {
+            tabButton.classList.remove('border-blue-500', 'text-blue-600');
+            tabButton.classList.add('border-transparent', 'text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300');
+        });
+
+        // Show the selected tab content
+        document.getElementById('tab-content-' + tabName + '-' + previewId).style.display = 'block';
+
+        // Style the active tab button
+        const activeButton = event.currentTarget;
+        activeButton.classList.add('border-blue-500', 'text-blue-600');
+        activeButton.classList.remove('border-transparent', 'text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300');
+    }
+</script>

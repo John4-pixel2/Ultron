@@ -1,0 +1,1478 @@
+# /Users/johannesschreiber/PycharmProjects/PythonProject10/src/main.py
+import os
+import sys
+
+# Absoluten Pfad zum src-Verzeichnis berechnen und hinzufügen
+# src_path = os.path.abspath(os.path.join(os.path.dirname(__file__))) # Dieser Block ist wahrscheinlich redundant
+# if src_path not in sys.path:                                        # wenn der Projekt-Root hinzugefügt wird.
+#     sys.path.insert(0, src_path)
+
+# --- Korrekte sys.path Manipulation ---
+# DIESER BLOCK MUSS GANZ OBEN STEHEN (nach os und sys imports)
+# Diese Logik stellt sicher, dass Python Module aus dem Projekt-Root-Verzeichnis finden kann.
+# Annahme: main.py ist in PythonProject10/src/main.py
+# Das Projekt-Root ist PythonProject10/
+
+# --- START: sys.path Manipulation ---
+# Dieser Block muss absolut zuerst stehen, direkt nach den Basisimports wie os und sys.
+_main_file_path = os.path.abspath(__file__)
+# Pfad zum 'src'-Verzeichnis (wo main.py drin ist)
+_src_dir = os.path.dirname(_main_file_path)
+# Pfad zum Projekt-Root-Verzeichnis (ein Level über 'src')
+_project_root = os.path.dirname(_src_dir)
+
+# Füge das Projekt-Root-Verzeichnis zum sys.path hinzu, falls es noch nicht drin ist
+if _project_root not in sys.path:
+    sys.path.insert(0, _project_root)
+# --- Ende sys.path Manipulation ---
+
+# Jetzt können die restlichen Imports erfolgen
+import json
+# Am Anfang von src/main.py
+from src.i18n.texts import TEXTS, LANGUAGES  # Importiere LANGUAGES für die Sprachauswahl
+from src.config import settings  # Importiere settings, um auf CURRENT_LANGUAGE zuzugreifen
+from src.i18n.language_tools import choose_language  # Importiere die Funktion
+
+import logging
+from src.auth.login import login_user  # Dieser Import geschieht jetzt NACHDEM sys.path gesetzt wurde
+
+# --- Lokale/Projekt-spezifische Imports ---
+# Diese Imports hängen davon ab, dass _project_root korrekt zu sys.path hinzugefügt wurde.
+
+# Logging-Setup von der zentralen Stelle importieren
+# Stelle sicher, dass PythonProject10/utils/ai_logging.py existiert und setup_logging dort definiert ist
+from app_utils.ai_logging import setup_logging, setup_ai_logging, \
+    log_for_ai  # Sollte jetzt PythonProject10/app_utils/ai_logging.py finden
+
+9
+# Kernsystem
+# Stelle sicher, dass PythonProject10/src/core/banking_system.py existiert und BankingSystem dort definiert ist
+from src.core.banking_system import BankingSystem
+# Features
+# Stelle sicher, dass PythonProject10/src/features/currency_converter.py existiert und CurrencyConverter dort definiert ist
+from src.features.currency_converter import CurrencyConverter
+# Modelle / Datenklassen
+# Stelle sicher, dass PythonProject10/src/accounts/manage_accounts.py existiert und BankAccount dort definiert ist
+from src.accounts.manage_accounts import BankAccount
+
+# Andere Werkzeuge
+# Stelle sicher, dass PythonProject10/dev_tools.py existiert und run_dev_tools_menu dort definiert ist
+from dev_tools import run_dev_tools_menu
+
+# AI Logging-Setup initialisieren (jetzt bekannt durch korrigierten Import)
+ai_logger_instance = setup_ai_logging()  # Es ist gut, die Instanz hier zu holen, auch wenn log_for_ai sie intern holt.
+
+# --- Ende Lokale/Projekt-spezifische Imports ---
+
+# --- Logger-Initialisierung ---
+# Jetzt, da setup_logging korrekt importiert wird und sys.path gesetzt ist,
+# kann der Logger initialisiert werden.
+# __name__ wird hier zu "src.main" (oder "__main__" wenn direkt ausgeführt).
+logger = setup_logging(__name__)
+logger.info("Banking System application (main.py) started.")
+log_for_ai("application_lifecycle", {"event": "main_script_started", "status": "success"},
+           "Banking system main.py has started and logging is initialized.")
+# --- Ende Logger-Initialisierung ---
+# --- Ende Logger-Initialisierung ---
+
+# --- Globale Variablen ---
+# Der Pfad zur bank_accounts.json sollte relativ zum Projekt-Root sein.
+_data_file_path = os.path.join(_project_root, "bank_accounts.json")
+banking_system = BankingSystem(filename=_data_file_path)
+
+current_user: BankAccount | None = None
+preferred_currency = "EUR"
+is_manager = False
+MANAGER_PASSWORD = "admin123"  # Simple password for demonstration
+
+
+# --- Ende Globale Variablen ---
+
+# --- Hilfsfunktionen ---
+def get_text(key, default_text_english="[Text Missing]"):
+    """Holt Text aus TEXTS basierend auf settings.CURRENT_LANGUAGE."""
+    return TEXTS.get(key, {}).get(settings.CURRENT_LANGUAGE, default_text_english)
+
+
+def print_separator(char="=", length=72):
+    """Prints a separator line."""
+    print(char * length)
+
+
+def cli_choose_language():  # Umbenannt, um Konflikt mit importierter Funktion zu vermeiden
+    """Lets the user choose a language and updates settings.CURRENT_LANGUAGE."""
+    prompt = get_text("select_language_prompt", "Select a language:")
+    print(f"\n{prompt}")
+    # Verwende LANGUAGES aus src.i18n.texts
+    for key, lang_name in LANGUAGES.items():  # LANGUAGES sollte {"1": "English", "2": "Deutsch", ...} sein
+        print(f"{key}. {lang_name}")
+
+    choice = input(f"{get_text('enter_your_choice', 'Enter your choice: ')}").strip()
+    new_language = LANGUAGES.get(choice)
+
+    if new_language:
+        settings.CURRENT_LANGUAGE = new_language  # Aktualisiere die globale Einstellung
+        success_msg = get_text("language_changed_to", "Language changed to {language}.")
+        print(success_msg.format(language=settings.CURRENT_LANGUAGE))
+    else:
+        invalid_choice_msg = get_text("invalid_choice", "Invalid choice.")
+        print(invalid_choice_msg)
+    # Gib die (möglicherweise) geänderte Sprache zurück, obwohl sie global gesetzt wird
+    return settings.CURRENT_LANGUAGE
+
+
+# --- Haupt-Funktionen ---
+def choose_language():
+    """Let the user choose a language."""
+    print("\nSelect a language:")
+    print("1. English")
+    print("2. Deutsch")
+    print("3. Русский")
+
+    choice = input("Select an option (1-3): ").strip()
+
+    languages = {
+        "1": "Englisch",
+        "2": "Deutsch",
+        "3": "Русский"
+    }
+
+    return languages.get(choice, settings.CURRENT_LANGUAGE)
+
+
+def show_main_menu():
+    menu = TEXTS["main_menu"][settings.CURRENT_LANGUAGE]
+    for key, value in menu.items():
+        print(f"{key}. {value}")
+
+
+def main_menu():
+    """Display the main menu and handle user input."""
+    while True:
+        print("\nMain Menu:")
+        print("1. Login")
+        print("2. Register")
+        print("3. Exit")
+        print("9. Change Language - Eng/Ger/Рус")
+        choice = input("Select an option (1-3,9): ")
+
+    while True:
+        show_main_menu()
+        choice = input("> ").strip()
+        if choice == "9":
+            choose_language()
+        elif choice == "1":
+            login_user()
+        elif choice == "3":
+            print("Bye!")
+            break
+
+
+def select_currency():
+    """Let the user select a currency for display."""
+    # Diese Funktion sollte auch get_text verwenden für die Prompts
+    print(f"\n{get_text('available_currencies_title', 'Available currencies:')}")
+    # Beispiel für Währungsoptionen (idealerweise auch aus TEXTS)
+    currency_options = {
+        "1": {"code": "EUR", "display": get_text('currency_eur', "EUR (€)")},
+        "2": {"code": "USD", "display": get_text('currency_usd', "USD ($)")},
+        "3": {"code": "GBP", "display": get_text('currency_gbp', "GBP (£)")},
+        "4": {"code": "JPY", "display": get_text('currency_jpy', "JPY (¥)")},
+        "5": {"code": "CHF", "display": get_text('currency_chf', "CHF (CHF)")},
+        "6": {"code": "CAD", "display": get_text('currency_cad', "CAD (C$)")},
+        "7": {"code": "AUD", "display": get_text('currency_aud', "AUD ($)")},
+        "8": {"code": "CNY", "display": get_text('currency_cny', "CNY (¥)")},
+    }
+    for key, data in currency_options.items():
+        print(f"{key}. {data['display']}")
+
+    choice = input(get_text('select_currency_prompt', "Select currency (e.g., 1) or enter currency code: ")).strip()
+
+    if choice in currency_options:
+        return currency_options[choice]["code"]
+    elif len(choice) == 3 and choice.isalpha():  # Einfache Prüfung für Währungscode
+        return choice.upper()
+    else:
+        print(get_text('invalid_currency_choice', "Invalid currency choice. Defaulting to EUR."))
+        return "EUR"
+
+    ''''""""Let the user select a currency for display."""
+    print("\nAvailable currencies:")
+    print("1. EUR (€)")
+    print("2. USD ($)")
+    print("3. GBP (£)")
+    print("4. JPY (¥)")
+    print("5. CHF (CHF)")
+    print("6. CAD (C$)")
+    print("7. AUD (A$)")
+    print("8. CNY (¥)")
+
+    choice = input("Select currency (1-8) or enter currency code: ")
+
+    # Map numeric choices to currency codes
+    currency_map = {
+        "1": "EUR",
+        "2": "USD",
+        "3": "GBP",
+        "4": "JPY",
+        "5": "CHF",
+        "6": "CAD",
+        "7": "AUD",
+        "8": "CNY"
+    }
+
+    if choice in currency_map:
+        return currency_map[choice]
+    return choice.upper()  # If they entered a currency code directly'''
+
+
+# In src/main.py
+
+# ... (andere Imports und globale Variablen) ...
+# Stelle sicher, dass logger hier verfügbar ist (wird oben mit setup_logging initialisiert)
+# Stelle sicher, dass CurrencyConverter importiert ist
+
+# new_currency = select_currency()
+def display_balance(account: BankAccount, currency: str = None, sub_account: str = "Main") -> str:
+    """Display account balance in the specified currency and sub-account."""
+    global preferred_currency
+    target_currency = currency if currency is not None else preferred_currency
+
+    sub_balance_val = account.get_balance(sub_account)
+    if sub_balance_val is None:
+        logger.warning(f"Sub-account '{sub_account}' for account ID {account.id} not found. Displaying N/A.")
+        return "N/A"
+
+    converter = CurrencyConverter()
+    account_base_currency = "EUR"
+    currency_info = converter.convert(sub_balance_val, account_base_currency, target_currency)
+
+    if currency_info.get("error"):
+        error_message = currency_info['error']
+        logger.error(
+            f"Currency conversion error for account {account.id} ({sub_balance_val} {account_base_currency} to {target_currency}): {error_message}")
+        eur_symbol = converter.symbols.get(account_base_currency, account_base_currency)
+        return f"{sub_balance_val:.2f} {eur_symbol} ({get_text('conversion_error_label', 'Conversion Error')})"
+    else:
+        if 'amount' in currency_info and 'symbol' in currency_info:
+            return f"{currency_info['amount']:.2f} {currency_info['symbol']}"
+        else:
+            logger.error(f"Currency_info missing 'amount' or 'symbol': {currency_info}")
+            eur_symbol = converter.symbols.get(account_base_currency, account_base_currency)
+            return f"{sub_balance_val:.2f} {eur_symbol} ({get_text('display_error_label', 'Display Error')})"
+
+
+# old_display_balance = display_balance
+'''def display_balance(account, currency=None, sub_account="Main"):
+    """Display account balance in the specified currency and sub-account."""
+    global preferred_currency, logger # Stelle sicher, dass logger zugänglich ist
+    if currency is None:
+        currency = preferred_currency
+
+    # Get the sub-account balance
+    sub_balance = account.get_balance(sub_account)
+    # get_balance sollte 0.0 oder den Betrag zurückgeben, nicht None, wenn das Subkonto existiert.
+    # Dieser Check ist eher eine Absicherung, falls get_balance sich unerwartet verhält.
+    if sub_balance is None:
+        logger.warning(
+            f"Sub-account '{sub_account}' for account ID {account.id} returned None from get_balance. Assuming 0.0.")
+        sub_balance = 0.0
+
+    converter = CurrencyConverter()
+    # Annahme: Die Basiswährung des Kontos ist immer EUR, da Einzahlungen etc. in EUR erfolgen.
+    account_base_currency = "EUR"
+
+    # Führe die Konvertierung durch.
+    # Die Methode CurrencyConverter.convert sollte ein Dictionary zurückgeben,
+    # das entweder {'amount': ..., 'symbol': ...} oder {'error': ...} enthält.
+    currency_info = converter.convert(sub_balance, account_base_currency, currency)
+
+    # === KORRIGIERTE LOGIK FÜR DIE ANZEIGE ===
+
+    # Prüfe zuerst, ob ein Fehler aufgetreten ist
+    if currency_info.get("error"):
+        error_message = currency_info['error']
+        logger.error(
+            f"Currency conversion error for account {account.id} ({sub_balance} {account_base_currency} to {currency}): {error_message}")
+
+        # Optional: Fallback-Logik - Versuche, in der Basiswährung (EUR) anzuzeigen,
+        # wenn die angeforderte Währung das Problem war.
+        if currency != account_base_currency:
+            logger.info(f"Attempting fallback to display in {account_base_currency}.")
+            fallback_info = converter.convert(sub_balance, account_base_currency, account_base_currency)
+
+            # Prüfe, ob der Fallback erfolgreich war
+            if fallback_info.get("error") is None:
+                # Fallback erfolgreich: Zeige den Betrag in der Basiswährung an
+                return f"{fallback_info['amount']:.2f} {fallback_info['symbol']}"
+            else:
+                # Fallback ebenfalls fehlgeschlagen: Zeige den ursprünglichen Betrag mit Fehlerhinweis
+                logger.error(f"Fallback conversion to {account_base_currency} also failed: {fallback_info['error']}")
+                # Versuche, das Symbol der Basiswährung zu bekommen, auch wenn der Konverter fehlschlug
+                eur_symbol = converter.symbols.get(account_base_currency, account_base_currency)
+                return f"{sub_balance:.2f} {eur_symbol} (Conversion Error)"
+        else:
+            # Fehler trat auf, obwohl die angeforderte Währung bereits die Basiswährung war (z.B. EUR -> EUR Fehler)
+            # Zeige den ursprünglichen Betrag mit Basiswährungssymbol und Fehlerhinweis
+            eur_symbol = converter.symbols.get(account_base_currency, account_base_currency)
+            return f"{sub_balance:.2f} {eur_symbol} (Conversion Failed)"
+
+    else:
+        # KEIN FEHLER bei der Konvertierung (currency_info.get("error") ist None oder fehlt)
+        # Stelle sicher, dass 'amount' und 'symbol' vorhanden sind (sollten sie bei Erfolg sein)
+        if 'amount' in currency_info and 'symbol' in currency_info:
+            # Erfolgreiche Konvertierung: Gib den formatierten Betrag zurück
+            return f"{currency_info['amount']:.2f} {currency_info['symbol']}"
+        else:
+            # Dies sollte bei einer korrekten convert-Implementierung nicht passieren,
+            # ist aber eine Absicherung.
+            logger.error(f"Currency_info is missing 'amount' or 'symbol' on successful conversion despite no error: {currency_info}")
+            # Fallback zur Anzeige in Basiswährung mit Fehlerhinweis
+            eur_symbol = converter.symbols.get(account_base_currency, account_base_currency)
+            return f"{sub_balance:.2f} {eur_symbol} (Display Error)"
+
+    # === ENDE DER KORRIGIERTEN LOGIK ===
+
+    # Dieser Teil des Codes sollte nach der Korrektur nicht mehr erreicht werden.
+    # Wenn er doch erreicht wird, gibt die Funktion implizit None zurück.
+    # Das ist ein Indikator dafür, dass die Logik oben noch einen Pfad ohne Return hat.
+    # Nach der Korrektur sollten alle Pfade innerhalb des if/else-Blocks oben enden.'''
+
+
+# new collect_address()
+def collect_address_info() -> dict:  # Umbenannt von collect_address
+    """Collects address information from the user with i18n."""
+    print_separator()
+    print(f"=== {get_text('enter_address_title')} ===")
+    address = {}
+    address["street"] = input(f"{get_text('address_street')} ").strip()
+    address["city"] = input(f"{get_text('address_city')} ").strip()
+    address["state"] = input(f"{get_text('address_state')} ").strip()
+    address["postal_code"] = input(f"{get_text('address_postal_code')} ").strip()
+    address["country"] = input(f"{get_text('address_country')} ").strip()
+    return address
+
+
+# new create_account()
+def create_account_flow(banking_system):
+    """Handles the account creation process with i18n and comprehensive validation."""
+    print_separator()
+    print(f"=== {get_text('create_account_title', 'Create New Account')} ===")
+
+    # 1. Name eingeben und prüfen
+    while True:
+        owner_name = input(f"{get_text('enter_account_owner', 'Enter account owner name')}: ").strip()
+        if not owner_name:
+            print(get_text('name_required', 'Name is required.'))
+            continue
+
+        # Prüfe auf existierende Namen
+        existing_accounts = banking_system.check_name_exists(owner_name)
+        if existing_accounts:
+            print(get_text('account_name_exists_prompt', 'Account name exists. Login or choose different name.'))
+            choice = input(get_text('continue_anyway', 'Continue anyway? (y/n): ')).strip().lower()
+            if choice != 'y':
+                return None
+        break
+
+    # 2. Adressdaten sammeln
+    address_details = collect_address_info()
+
+    # 3. Kontotyp auswählen (erstmal Standard)
+    account_type = "Checking"  # TODO: Benutzerauswahl implementieren
+
+    # 4. Anfangssaldo eingeben
+    while True:
+        try:
+            balance_input = input(f"{get_text('enter_initial_balance', 'Enter initial balance')}: ").strip()
+            initial_balance = float(balance_input)
+            if initial_balance < 0:
+                print(get_text('balance_positive', 'Initial balance must be positive.'))
+                continue
+            break
+        except ValueError:
+            print(get_text('invalid_amount', 'Invalid amount. Please enter a number.'))
+
+    # 5. Konto erstellen mit Fehlerbehandlung
+    try:
+        new_account_obj = banking_system.create_account(
+            owner_name, initial_balance, account_type, address_details
+        )
+
+        if new_account_obj:
+            print_separator()
+            print(f"\n{get_text('account_created', 'Account created successfully!')}")
+            print(f"{get_text('customer_number', 'Customer Number')}: {new_account_obj.customer_number}")
+            print(f"{get_text('account_number', 'Account Number')}: {new_account_obj.account_number}")
+            print(f"{get_text('account_balance', 'Balance')}: ${new_account_obj.balance:.2f}")
+            return new_account_obj
+        else:
+            print(get_text('error_creating_account', "Error creating account."))
+            return None
+
+    except Exception as e:
+        print(get_text('error_creating_account', f"Error creating account: {str(e)}"))
+        return None
+
+
+def print_separator():
+    """Hilfsfunktion für einheitliche Trennlinien"""
+    print("=" * 75)
+
+
+def collect_address_info():
+    """Sammelt Adressinformationen vom Benutzer"""
+    print(f"\n{get_text('enter_address_info', 'Enter address information:')}")
+
+    street = input(f"{get_text('enter_street', 'Street')}: ").strip()
+    city = input(f"{get_text('enter_city', 'City')}: ").strip()
+    postal_code = input(f"{get_text('enter_postal_code', 'Postal Code')}: ").strip()
+    country = input(f"{get_text('enter_country', 'Country')}: ").strip()
+
+    return {
+        'street': street,
+        'city': city,
+        'postal_code': postal_code,
+        'country': country
+    }
+
+
+# old collect_address()
+'''def collect_address():
+    """Collect address information from the user."""
+    print("\n=== Enter Address Information ===")
+    address = {}
+    address["street"] = input("Street address: ")
+    address["city"] = input("City: ")
+    address["state"] = input("State/Province: ")
+    address["postal_code"] = input("Postal/ZIP code: ")
+    address["country"] = input("Country: ")
+    return address'''
+
+# old create_account()
+'''def create_account():
+    """Create a new bank account."""
+    print("\n=== Create New Account ===")
+
+    owner = input("Enter account owner name: ")
+
+    # Check if the name already exists
+    existing_accounts = banking_system.check_name_exists(owner)
+    if existing_accounts:
+        print(f"\nFound {len(existing_accounts)} existing accounts with the name '{owner}':")
+        for i, acc in enumerate(existing_accounts, 1):
+            print(f"{i}. Customer #{acc.customer_number}, ID: {acc.id}")
+
+        print(f"{len(existing_accounts) + 1}. Create a new account for '{owner}'")
+
+        choice = input(f"Select an option (1-{len(existing_accounts) + 1}): ")
+        try:
+            choice_num = int(choice)
+            if 1 <= choice_num <= len(existing_accounts):
+                print("Selected an existing account. Please log in instead.")
+                return None
+            elif choice_num != len(existing_accounts) + 1:
+                print("Invalid choice.")
+                return None
+        except ValueError:
+            print("Invalid choice.")
+            return None
+
+    # Collect address information
+    address = collect_address()
+
+    # Account type selection
+    print("\nAccount Types:")
+    print("1. Checking")
+    print("2. Savings")
+    print("3. Business")
+
+    account_type_choice = input("Select account type (1-3): ")
+    account_types = {
+        "1": "Checking",
+        "2": "Savings",
+        "3": "Business"
+    }
+    account_type = account_types.get(account_type_choice, "Checking")
+
+    # Initial deposit
+    while True:
+        try:
+            initial_deposit = float(input("Enter initial deposit amount (€): "))
+            if initial_deposit < 0:
+                print("Initial deposit cannot be negative.")
+                continue
+            break
+        except ValueError:
+            print("Please enter a valid number.")
+
+    # Create the account
+    new_account = banking_system.create_account(owner, initial_deposit, account_type, address)
+
+    print(f"\nAccount created successfully!")
+    print(f"Account ID: {new_account.id}")
+    print(f"Owner: {owner}")
+    print(f"Customer Number: {new_account.customer_number}")
+    print(f"Type: {account_type}")
+    print(f"Initial Balance: {display_balance(new_account)}")
+
+    return new_account'''
+
+
+# --- KORRIGIERTE LOGOUT FUNKTION ---
+def user_logout():  # Behalte diesen Namen bei
+    """Logs out the current user or manager."""
+    global current_user, is_manager
+
+    # Die Nachricht wird jetzt von der aufrufenden Funktion in main.py (Manager-Menü) gehandhabt
+    # oder direkt hier, wenn es eine allgemeine Logout-Nachricht geben soll.
+    print(get_text('logout_message', "Logged out successfully."))  # Verwende get_text
+
+    current_user = None
+    is_manager = False  # SEHR WICHTIG!
+    # log_for_ai('user_action', {'action': 'logout', 'status': 'success'}) # Falls du das AI-Logging hier hast
+
+
+'''def logout():
+    """Log out of the current account."""
+    global current_user, is_manager
+    current_user = None
+    is_manager = False
+    print("Logged out successfully.")'''
+
+
+# new display_menu()
+def display_unified_menu():  # Umbenannt von display_menu
+    """Displays the appropriate menu based on login status and language."""
+    print_separator()
+    global current_user, is_manager
+
+    if current_user:  # Kunde eingeloggt
+        print(f"=== {get_text('customer_menu_title', 'Customer Menu')} ===")
+        print(get_text('logged_in_as', "Logged in as: {name}").format(name=current_user.owner))
+        print(f"{get_text('account_balance_label', 'Account Balance:')} {display_balance(current_user)}")
+
+        # Kundenmenüoptionen (aus TEXTS holen oder hier definieren und get_text verwenden)
+        print(f"1. {get_text('customer_menu_option1', 'View Account Details')}")
+        print(f"2. {get_text('customer_menu_option2', 'Deposit')}")
+        print(f"3. {get_text('customer_menu_option3', 'Withdraw')}")
+        print(f"4. {get_text('customer_menu_option4', 'Transfer')}")
+        print(f"5. {get_text('customer_menu_option5', 'Transaction History')}")
+        print(f"6. {get_text('customer_menu_option6', 'Manage Sub-Accounts')}")  # War vorher 7
+        print(f"7. {get_text('customer_menu_option7', 'Change Display Currency')}")  # War vorher 9
+        # Die Option "8. Developer Tools" aus deiner Ausgabe war im Kundenmenü falsch.
+        # Logout ist jetzt Option 8.
+        print(f"8. {get_text('customer_menu_option_logout', 'Logout')}")  # KORREKTE NUMMER FÜR KUNDEN-LOGOUT
+
+    elif is_manager:  # Manager eingeloggt
+        print(f"=== {get_text('manager_menu_title', 'Manager Menu')} ===")
+        print(get_text('logged_in_as_manager', "Logged in as: Manager"))
+
+        print(f"1. {get_text('manager_menu_option1', 'View All Accounts')}")
+        print(f"2. {get_text('manager_menu_option2', 'Search Accounts')}")
+        print(f"3. {get_text('manager_menu_option3', 'Create Account')}")
+        print(f"4. {get_text('manager_menu_option4', 'Delete Account')}")
+        # Option 5 für Manager ist Logout
+        print(f"5. {get_text('manager_menu_option_logout', 'Logout')}")  # KORREKTE NUMMER FÜR MANAGER-LOGOUT
+        print(f"6. {get_text('manager_menu_option_devtools', 'Developer Tools')}")
+
+    else:  # Niemand eingeloggt
+        print(f"=== {get_text('main_menu_logged_out_title', 'Banking System Menu')} ===")
+        print(f"1. {get_text('main_menu_logged_out_option1', 'Create Account')}")
+        print(f"2. {get_text('main_menu_logged_out_option2', 'Login')}")
+        print(f"3. {get_text('main_menu_logged_out_option3', 'Exit')}")
+        print(f"9. {get_text('main_menu_logged_out_option_language', 'Change Language -Eng/Ger/Рус')}")
+    print_separator()
+
+
+# old display_menu()
+'''def display_menu():
+    """Display the main menu options."""
+    print("\n=== Banking System Menu ===")
+
+    if current_user:
+        print(f"Logged in as: {current_user.owner}")
+        print(f"Account Balance: {display_balance(current_user)}")
+        print("\n1. View Account Details")
+        print("2. Deposit")
+        print("3. Withdraw")
+        print("4. Transfer")
+        print("5. Transaction History")
+        print("6. Manage Sub-Accounts")
+        print("7. Change Display Currency")
+        print("8. Logout")
+    elif is_manager:
+        print("Logged in as: Manager")
+        print("\n1. View All Accounts")
+        print("2. Search Accounts")
+        print("3. Create Account")
+        print("4. Delete Account")
+        print("5. Logout")
+        print("6. Developer Tools")
+    else:
+        print("\n1. Create Account")
+        print("2. Login")
+        print("3. Exit")
+        print("\n9. Change Language -Eng/Ger/Рус" )
+
+    def print_separator():
+        print("=" * 72)'''
+
+
+# new main()
+# --- Hauptschleife ---
+# In src/main.py
+
+# ... (alle Imports und globalen Variablen bleiben wie sie sind, bis zur main() Funktion) ...
+
+# --- Hauptschleife ---
+def main():  # Umbenannt von main_application_loop für Konsistenz
+    """Main function to run the banking system."""
+    global current_user, is_manager, preferred_currency, banking_system
+
+    # Willkommensbanner
+    print_separator()
+    print(" >>>>>>>>>>          WELCOME TO THE BANKING SYSTEM!          <<<<<<<<<< ")
+    print_separator()
+
+    while True:
+        display_unified_menu()  # Ruft das korrigierte Menü auf
+
+        choice = input(f"\n{get_text('enter_your_choice', 'Enter your choice: ')}").strip()
+
+        # --- Ausgeloggter Zustand ---
+        if not current_user and not is_manager:
+            if choice == "1":
+                create_account_flow(banking_system)
+            elif choice == "2":
+                user_account, manager_status = login_user(banking_system, MANAGER_PASSWORD, display_balance)
+                if user_account:
+                    current_user = user_account
+                    is_manager = False
+                elif manager_status:
+                    current_user = None
+                    is_manager = True
+                else:  # Login fehlgeschlagen
+                    current_user = None
+                    is_manager = False
+            elif choice == "3":
+                print(get_text('goodbye_message', "Thank you for using our Banking System. Goodbye!"))
+                sys.exit(0)
+            elif choice == "9":
+                cli_choose_language()
+            else:
+                print(get_text('invalid_choice', "Invalid choice. Please try again."))
+
+        # --- Kunde eingeloggt ---
+        elif current_user:
+            if choice == "1":
+                # --- View Account Details ---
+                print_separator()
+                print(f"=== {get_text('account_details_title', 'Account Details')} ===")
+                print(f"{get_text('account_detail_id', 'ID')}: {current_user.id}")
+                print(f"{get_text('account_detail_owner', 'Owner')}: {current_user.owner}")
+                print(f"{get_text('account_detail_customer_no', 'Customer Number')}: {current_user.customer_number}")
+                print(f"{get_text('account_detail_type', 'Account Type')}: {current_user.account_type}")
+                print(
+                    f"{get_text('account_detail_total_balance', 'Total Balance')}: {display_balance(current_user)}")
+
+                if current_user.address:
+                    print(f"\n--- {get_text('address_title_short', 'Address')} ---")
+                    for key, value in current_user.address.items():
+                        address_key_text = get_text(f'address_field_{key}', key.replace("_", " ").capitalize())
+                        print(f"{address_key_text}: {value}")
+
+                print(f"\n--- {get_text('sub_accounts_title_short', 'Sub-Accounts')} ---")
+                if current_user.sub_accounts:
+                    for name, _ in current_user.sub_accounts.items():
+                        print(f"{name}: {display_balance(current_user, sub_account=name)}")
+                else:
+                    print(get_text('no_sub_accounts_found', "No sub-accounts found."))
+                print_separator()
+
+            elif choice == "2":
+                # --- Deposit ---
+                print_separator()
+                print(f"=== {get_text('deposit_title', 'Deposit')} ===")
+                # In src/main.py, innerhalb des elif current_user: Blocks, z.B. bei choice == "2" (Deposit)
+
+                # ... (vorheriger Code zum Anzeigen des Deposit-Menüs) ...
+
+                sub_account_names = list(current_user.sub_accounts.keys())
+                selected_sub_account_name = "Main"  # Default
+
+                if len(sub_account_names) == 1 and sub_account_names[0] == "Main":
+                    print(get_text('depositing_to_main_only', f"Depositing to: Main (only sub-account available)"))
+                    # selected_sub_account_name ist bereits "Main"
+                else:
+                    print(get_text('available_sub_accounts', "Available sub-accounts:"))
+                    for i, name in enumerate(sub_account_names, 1):
+                        print(f"{i}. {name}: {display_balance(current_user, sub_account=name)}")
+
+                    # Generiere den Prompt-Text dynamischer
+                    prompt_key = 'select_sub_account_deposit_dynamic'
+                    default_prompt_text = f"Enter choice (1-{len(sub_account_names)}) or sub-account name (or press Enter for Main): "
+                    prompt_text_template = get_text(prompt_key, default_prompt_text)
+
+                    # Ersetze Platzhalter im Prompt-Text, falls vorhanden (optional, aber gut für Flexibilität)
+                    # Beispiel: prompt_text_template könnte sein: "Wähle (1-{max_choice}) oder Name (Enter für Main): "
+                    # Dies ist eine fortgeschrittenere i18n-Technik. Fürs Erste reicht der default_prompt_text.
+                    actual_prompt = prompt_text_template.format(max_choice=len(sub_account_names))
+
+                    sub_account_input = input(actual_prompt).strip()
+
+                    if not sub_account_input:  # User pressed Enter
+                        selected_sub_account_name = "Main"
+                    else:
+                        try:
+                            choice_idx = int(sub_account_input)
+                            if 1 <= choice_idx <= len(sub_account_names):
+                                selected_sub_account_name = sub_account_names[choice_idx - 1]
+                            else:
+                                if sub_account_input in current_user.sub_accounts:
+                                    selected_sub_account_name = sub_account_input
+                                else:
+                                    print(get_text('invalid_sub_account_default_main',
+                                                   f"Invalid choice or sub-account name '{sub_account_input}'. Defaulting to Main."))
+                                    selected_sub_account_name = "Main"
+                        except ValueError:
+                            if sub_account_input in current_user.sub_accounts:
+                                selected_sub_account_name = sub_account_input
+                            else:
+                                print(get_text('sub_account_not_found_default_main',
+                                               f"Sub-account '{sub_account_input}' not found. Defaulting to Main."))
+                                selected_sub_account_name = "Main"
+
+                    print(get_text('depositing_to_sub_account', f"Depositing to: {selected_sub_account_name}"))
+
+                # ... (Rest der Deposit-Logik: Betrag eingeben etc.) ...         print_separator()
+
+            elif choice == "3":
+                # --- Withdraw ---
+                print_separator()
+                print(f"=== {get_text('withdraw_title', 'Withdraw')} ===")
+
+                sub_account_names = list(current_user.sub_accounts.keys())
+                selected_sub_account_name = "Main"  # Default
+
+                if len(sub_account_names) == 1 and sub_account_names[0] == "Main":
+                    # Wenn nur "Main" existiert, direkt dieses verwenden
+                    print(
+                        get_text('withdrawing_from_main_only', f"Withdrawing from: Main (only sub-account available)"))
+                    # selected_sub_account_name ist bereits "Main"
+                else:
+                    # Wenn mehrere Subkonten existieren, Auswahl anbieten
+                    print(get_text('available_sub_accounts_balance', "Available sub-accounts (with balance):"))
+                    for i, name in enumerate(sub_account_names, 1):
+                        print(f"{i}. {name}: {display_balance(current_user, sub_account=name)}")
+
+                    # Generiere den Prompt-Text dynamischer
+                    prompt_key = 'select_sub_account_withdraw_dynamic'  # Eigener Key für Withdraw-Prompt
+                    default_prompt_text = f"Enter choice (1-{len(sub_account_names)}) or sub-account name (or press Enter for Main): "
+                    prompt_text_template = get_text(prompt_key, default_prompt_text)
+
+                    actual_prompt = prompt_text_template.format(max_choice=len(sub_account_names))
+
+                    sub_account_input = input(actual_prompt).strip()
+
+                    if not sub_account_input:  # User pressed Enter
+                        selected_sub_account_name = "Main"
+                    else:
+                        try:
+                            choice_idx = int(sub_account_input)
+                            if 1 <= choice_idx <= len(sub_account_names):
+                                selected_sub_account_name = sub_account_names[choice_idx - 1]
+                            else:  # Zahl außerhalb des Bereichs, versuche als Name
+                                if sub_account_input in current_user.sub_accounts:
+                                    selected_sub_account_name = sub_account_input
+                                else:
+                                    print(get_text('invalid_sub_account_default_main',
+                                                   f"Invalid choice or sub-account name '{sub_account_input}'. Defaulting to Main."))
+                                    selected_sub_account_name = "Main"
+                        except ValueError:  # Keine Zahl, also als Name behandeln
+                            if sub_account_input in current_user.sub_accounts:
+                                selected_sub_account_name = sub_account_input
+                            else:
+                                print(get_text('sub_account_not_found_default_main',
+                                               f"Sub-account '{sub_account_input}' not found. Defaulting to Main."))
+                                selected_sub_account_name = "Main"
+
+                    # Diese Ausgabe erfolgt nur, wenn eine Auswahl getroffen wurde (also im else-Zweig)
+                    print(get_text('withdrawing_from_sub_account', f"Withdrawing from: {selected_sub_account_name}"))
+
+                # Die Logik für die Betragseingabe und die Abhebung kommt NACHDEM selected_sub_account_name feststeht.
+                try:
+                    amount_str = input(f"{get_text('enter_withdrawal_amount', 'Enter withdrawal amount: ')}").strip()
+                    amount = float(amount_str)
+                    success, message_key_or_text = current_user.withdraw(amount, selected_sub_account_name)
+                    print(get_text(message_key_or_text, message_key_or_text))
+                    if success:
+                        banking_system.save_accounts()
+                except ValueError:
+                    print(get_text('invalid_amount_format', "Invalid amount. Please enter a number."))
+
+                print_separator()
+
+            elif choice == "4":
+                # --- Transfer ---
+                print_separator()
+                print(f"=== {get_text('transfer_title', 'Transfer')} ===")
+                print(f"1. {get_text('transfer_type_sub_accounts', 'Transfer between your sub-accounts')}")
+                print(f"2. {get_text('transfer_type_other_account', 'Transfer to another customer account')}")
+
+                transfer_type_choice = input(f"{get_text('select_transfer_type', 'Select transfer type: ')}").strip()
+
+                if transfer_type_choice == "1":
+                    # Transfer zwischen eigenen Subkonten
+                    print(f"\n--- {get_text('transfer_between_sub_title', 'Transfer Between Sub-Accounts')} ---")
+                    sub_account_names = list(current_user.sub_accounts.keys())
+                    print(get_text('available_sub_accounts_balance', "Available sub-accounts (with balance):"))
+                    for i, name in enumerate(sub_account_names, 1):
+                        print(f"{i}. {name}: {display_balance(current_user, sub_account=name)}")
+
+                    from_sub_name = input(
+                        f"{get_text('transfer_from_sub_prompt', 'Transfer from (sub-account name): ')}").strip()
+                    to_sub_name = input(
+                        f"{get_text('transfer_to_sub_prompt', 'Transfer to (sub-account name): ')}").strip()
+
+                    try:
+                        amount_str = input(f"{get_text('enter_transfer_amount', 'Enter transfer amount: ')}").strip()
+                        amount = float(amount_str)
+                        success, msg_key_or_text = current_user.transfer_between_sub_accounts(from_sub_name,
+                                                                                              to_sub_name, amount)
+                        print(get_text(msg_key_or_text, msg_key_or_text))
+                        if success:
+                            banking_system.save_accounts()
+                    except ValueError:
+                        print(get_text('invalid_amount_format', "Invalid amount. Please enter a number."))
+
+
+                elif transfer_type_choice == "2":
+                    # Transfer zu anderem Kundenkonto
+                    print(f"\n--- {get_text('transfer_to_other_title', 'Transfer to Another Customer')} ---")
+                    target_customer_no_str = input(
+                        get_text('enter_recipient_customer_no', "Enter recipient's Customer Number: ")).strip()
+                    target_account = banking_system.get_account_by_customer_number(target_customer_no_str)
+                    if not target_account:
+                        print(get_text('recipient_not_found_customer_no',
+                                       f"No account found with Customer Number {target_customer_no_str}."))
+                    else:
+                        print(get_text('recipient_found_name', f"Recipient: {target_account.owner}"))
+                        print(
+                            get_text('transfer_from_which_sub_account', "\nTransfer from which of your sub-accounts:"))
+                        # --- BEGINN DER VERBESSERTEN SUBKONTO-AUSWAHL ---
+                        sub_account_names_transfer = list(current_user.sub_accounts.keys())
+                        selected_from_sub_name = "Main"  # Default
+                        if len(sub_account_names_transfer) == 1 and sub_account_names_transfer[0] == "Main":
+                            print(get_text('transferring_from_main_only',
+                                           f"Transferring from: Main (only sub-account available)"))
+                            # selected_from_sub_name ist bereits "Main"
+                        else:
+                            for i, name in enumerate(sub_account_names_transfer, 1):
+                                print(f"{i}. {name}: {display_balance(current_user, sub_account=name)}")
+                            prompt_key_transfer = 'select_sub_account_transfer_from_dynamic'  # Eigener Key für Transfer-Prompt
+                            default_prompt_text_transfer = f"Enter choice (1-{len(sub_account_names_transfer)}) or sub-account name (or press Enter for Main): "
+                            prompt_text_template_transfer = get_text(prompt_key_transfer, default_prompt_text_transfer)
+                            actual_prompt_transfer = prompt_text_template_transfer.format(
+                                max_choice=len(sub_account_names_transfer))
+                            sub_account_input_transfer = input(actual_prompt_transfer).strip()
+                            if not sub_account_input_transfer:  # User pressed Enter
+                                selected_from_sub_name = "Main"
+                            else:
+                                try:
+                                    choice_idx_transfer = int(sub_account_input_transfer)
+                                    if 1 <= choice_idx_transfer <= len(sub_account_names_transfer):
+                                        selected_from_sub_name = sub_account_names_transfer[choice_idx_transfer - 1]
+                                    else:  # Zahl außerhalb des Bereichs, versuche als Name
+                                        if sub_account_input_transfer in current_user.sub_accounts:
+                                            selected_from_sub_name = sub_account_input_transfer
+                                        else:
+                                            print(get_text('invalid_sub_account_default_main',
+                                                           f"Invalid choice or sub-account name '{sub_account_input_transfer}'. Defaulting to Main."))
+                                            selected_from_sub_name = "Main"
+                                except ValueError:  # Keine Zahl, also als Name behandeln
+                                    if sub_account_input_transfer in current_user.sub_accounts:
+                                        selected_from_sub_name = sub_account_input_transfer
+                                    else:
+                                        print(get_text('sub_account_not_found_default_main',
+                                                       f"Sub-account '{sub_account_input_transfer}' not found. Defaulting to Main."))
+                                        selected_from_sub_name = "Main"
+                            # Diese Ausgabe erfolgt nur, wenn eine Auswahl getroffen wurde
+                            print(get_text('transferring_from_sub_account',
+                                           f"Transferring from: {selected_from_sub_name}"))
+                        # --- ENDE DER VERBESSERTEN SUBKONTO-AUSWAHL ---
+                        # Verwende die korrekt ermittelte Variable
+                        from_sub_name_for_transfer = selected_from_sub_name
+                        try:
+                            amount_str = input(
+                                f"{get_text('enter_transfer_amount', 'Enter transfer amount: ')}").strip()
+                            amount_to_transfer = float(amount_str)
+                            # Annahme: Überweisung auf das "Main"-Subkonto des Empfängers, kann angepasst werden
+                            success_transfer, msg_transfer = banking_system.transfer_between_customers(
+                                current_user.id, from_sub_name_for_transfer, target_account.id, "Main",
+                                amount_to_transfer
+                            )
+                            print(get_text(msg_transfer, msg_transfer))
+                            # banking_system.save_accounts() wird idealerweise in transfer_between_customers bei Erfolg aufgerufen
+                        except ValueError:
+                            print(get_text('invalid_amount_format', "Invalid amount. Please enter a number."))
+                    # ... Rest des elif transfer_type_choice == "2" Blocks ...
+                    print_separator()
+
+                elif choice == "5":
+                    # --- Transaction History ---
+                    print_separator()
+                    print(f"=== {get_text('transaction_history_title', 'Transaction History')} ===")
+                    if not current_user.transaction_history:
+                        print(get_text('no_transactions_found', "No transactions found."))
+                    else:
+                        for i, transaction in enumerate(reversed(current_user.transaction_history), 1):
+                            print(f"\n--- {get_text('transaction_label', 'Transaction')} {i} ---")
+                            for key, value in transaction.items():
+                                trans_key_text = get_text(f'transaction_field_{key}',
+                                                          key.replace("_", " ").capitalize())
+                                print(f"{trans_key_text}: {value}")
+                    print_separator()
+
+                elif choice == "6":  # Manage Sub-Accounts
+                    # --- Manage Sub-Accounts ---
+                    print_separator()
+                    print(f"=== {get_text('manage_sub_accounts_title', 'Manage Sub-Accounts')} ===")
+                    print(f"1. {get_text('sub_account_option_create', 'Create new sub-account')}")
+                    print(f"2. {get_text('sub_account_option_rename', 'Rename sub-account')}")
+                    print(f"3. {get_text('sub_account_option_list', 'List all sub-accounts')}")
+
+                    sub_choice = input(f"{get_text('enter_your_choice', 'Enter your choice: ')}").strip()
+
+                    if sub_choice == "1":
+                        new_sub_name = input(
+                            f"{get_text('enter_new_sub_account_name', 'Enter new sub-account name: ')}").strip()
+                        try:
+                            initial_transfer_str = input(
+                                f"{get_text('enter_initial_transfer_from_main', 'Enter initial transfer amount from Main account (0 for none): ')}").strip()
+                            initial_transfer = float(initial_transfer_str)
+                            success, msg_key_or_text = current_user.create_sub_account(new_sub_name, initial_transfer)
+                            print(get_text(msg_key_or_text, msg_key_or_text))
+                            if success:
+                                banking_system.save_accounts()
+                        except ValueError:
+                            print(get_text('invalid_amount_format', "Invalid amount. Please enter a number."))
+                    elif sub_choice == "2":
+                        print(f"\n{get_text('current_sub_accounts_label', 'Current sub-accounts (excluding Main):')}")
+                        can_rename = False
+                        for name in current_user.sub_accounts.keys():
+                            if name != "Main":
+                                print(f"- {name}")
+                                can_rename = True
+                        if not can_rename:
+                            print(get_text('no_sub_accounts_to_rename',
+                                           "No sub-accounts available to rename (excluding Main)."))
+                        else:
+                            old_sub_name = input(
+                                f"{get_text('enter_sub_account_to_rename', 'Enter sub-account to rename: ')}").strip()
+                            new_sub_name_rename = input(
+                                f"{get_text('enter_new_name_for_sub_account', 'Enter new name for the sub-account: ')}").strip()
+                            success, msg_key_or_text = current_user.rename_sub_account(old_sub_name,
+                                                                                       new_sub_name_rename)
+                            print(get_text(msg_key_or_text, msg_key_or_text))
+                            if success:
+                                banking_system.save_accounts()
+                    elif sub_choice == "3":
+                        print(f"\n{get_text('all_sub_accounts_list_title', 'All Sub-Accounts:')}")
+                        for name, _ in current_user.sub_accounts.items():
+                            print(f"{name}: {display_balance(current_user, sub_account=name)}")
+                    else:
+                        print(get_text('invalid_choice', "Invalid choice. Please try again."))
+                    print_separator()
+
+                elif choice == "7":  # Change Display Currency
+                    preferred_currency = select_currency()
+                    print(get_text('display_currency_changed', "Display currency changed to {currency}.").format(
+                        currency=preferred_currency))
+                    print_separator()
+
+                elif choice == "8":  # Logout
+                    user_logout()
+
+                else:  # Dieser else-Block gehört zur if/elif-Kette für die Kundenaktionen
+                    print(get_text('invalid_choice', "Invalid choice. Please try again."))
+
+        # --- Manager eingeloggt ---
+        elif is_manager:
+            if choice == "1":
+                accounts = banking_system.list_all_accounts()
+                print_separator()
+                print(f"=== {get_text('manager_view_all_title', f'All Accounts ({len(accounts)})')} ===")
+                if not accounts:
+                    print(get_text('no_accounts_in_system', "No accounts in the system."))
+                else:
+                    for acc in accounts:
+                        print(
+                            f"ID: {acc.id}, Owner: {acc.owner}, CN: {acc.customer_number}, Balance: {display_balance(acc)}")
+                print_separator()
+            elif choice == "2":
+                # ... (Konten suchen - Implementierung fehlt noch) ...
+                print(get_text('feature_not_implemented', "Feature not implemented yet."))  # Platzhalter
+                pass
+            elif choice == "3":
+                create_account_flow(banking_system)
+            elif choice == "4":
+                # ... (Konto löschen - Implementierung fehlt noch) ...
+                print(get_text('feature_not_implemented', "Feature not implemented yet."))  # Platzhalter
+                pass
+            elif choice == "5":  # Logout für Manager
+                user_logout()
+            elif choice == "6":  # Developer Tools
+                run_dev_tools_menu(banking_system_instance=banking_system)
+            else:  # Dieser else-Block gehört zur if/elif-Kette für die Manageraktionen
+                print(get_text('invalid_choice', "Invalid choice. Please try again."))
+
+
+# Der `if __name__ == "__main__":`-Block muss ganz am Ende der Datei stehen
+# und darf NICHT eingerückt sein (also auf Ebene 0).
+if __name__ == "__main__":
+    main()
+
+# old main()
+'''def main():
+    """Main function to run the banking system."""
+    global current_user, is_manager, preferred_currency, banking_system # HIER current_user und is_manager hinzufügen
+
+    """Display the main menu and handle user input."""
+    global CURRENT_LANGUAGE  # Declare CURRENT_LANGUAGE as global to modify it
+    # ...(Rest von main.py bis zur main() Funktion)...
+
+    def print_separator():
+        """Prints a separator line."""
+        print("\n" + "=" * 72)
+
+    print("\n")
+
+    def print_welcome():
+        line = 18 * "===="
+        welcome_text = "    WELCOME TO THE BANKING SYSTEM!"
+
+        # Create the left and right arrows
+        left_arrow = ">>>>>>>>>>"
+        right_arrow = "<<<<<<<<<<"
+
+        # Center the welcome text between arrows
+        middle_line = f"{left_arrow}      {welcome_text}          {right_arrow}"
+
+        # Print the top line
+        print(line)
+
+        # Print the centered welcome line
+        print(middle_line.center(len(line)))
+
+        # Print the bottom line
+        print(line)
+
+    print_welcome()
+    # print("\nWelcome to the Banking System!")
+
+    while True:
+        display_menu()  # display_menu muss die neue Option anzeigen, wenn is_manager == True
+
+        def print_separator():
+                print('\n' + "=" * 72)
+
+        choice = input("\nEnter your choice: ")
+        if choice in ["1", "2"]:
+                print(f"Debug: You entered '{choice}'")#Debugging
+                print_separator()
+
+        # Not logged in
+        if not current_user and not is_manager:
+                if choice == "1":
+                    print("Debug: Processing choice 1")  # Add debug
+                    create_account()
+                elif choice == "2":#Wenn der Benutzer "Login" wählt
+                # Rufe die ausgelagerte Login-Funktion auf
+                # Wir übergeben die display_balance Funktion aus main.py
+                    user_account, manager_status = login_user(banking_system, MANAGER_PASSWORD, display_balance)
+                    print("Debug: Processing choice 2")
+                    if user_account:
+                        current_user = user_account
+                        is_manager = False  # Sicherstellen, dass is_manager False ist,
+                    elif manager_status:
+                        current_user = None  # Kein spezifisches Kundenkonto für Manager
+                        is_manager = True
+                    # Wenn beides None/False ist, war der Login nicht erfolgreich,
+                    # current_user und is_manager bleiben auf ihren vorherigen Werten (wahrscheinlich None/False)
+                    # oder werden explizit auf None/False gesetzt, falls ein vorheriger Login abgebrochen wurde.
+                    else:  # Login fehlgeschlagen
+                        current_user = None
+                        is_manager = False
+                elif choice == "3":
+                    print("Thank you for using our Banking System. Goodbye!")
+                    sys.exit(0) # Exit the application
+                elif choice == "9":
+                    CURRENT_LANGUAGE = choose_language()
+                    print(f"Language changed to {CURRENT_LANGUAGE}.")
+                    print_separator()
+                else:
+                    print("Invalid choice. Please try again.")
+
+        # Customer logged in
+        elif current_user:
+                if choice == "1":
+                    print("\n=== Account Details ===")
+                    print(f"ID: {current_user.id}")
+                    print(f"Owner: {current_user.owner}")
+                    print(f"Customer Number: {current_user.customer_number}")
+                    print(f"Account Type: {current_user.account_type}")
+                    print(f"Balance: {display_balance(current_user)}")
+
+                    # Display address if available
+                    # Display address if available
+                    if current_user.address:
+                        print("\nAddress:")
+                        for key, value in current_user.address.items():
+                            print(f"{key.capitalize()}: {value}")
+
+                    # Display sub-accounts
+                    print("\nSub-Accounts:")
+                    for name, balance in current_user.sub_accounts.items():
+                        print(f"{name}: {display_balance(current_user, sub_account=name)}")
+
+                elif choice == "2":
+                    # Deposit
+                    print("\n=== Deposit ===")
+
+                    sub_account_names = list(current_user.sub_accounts.keys())
+                    print("Available sub-accounts:")
+                    for i, name in enumerate(sub_account_names, 1):
+                        print(f"{i}. {name}")
+
+                    sub_account_input = input(f"Enter choice (1-{len(sub_account_names)}) or sub-account name (or press Enter for Main): ").strip()
+                    selected_sub_account_name = "Main"  # Default
+
+                    if not sub_account_input: # User pressed Enter
+                        selected_sub_account_name = "Main"
+                    else:
+                        try:
+                            # Versuche, die Eingabe als Index zu interpretieren
+                            choice_idx = int(sub_account_input)
+                            if 1 <= choice_idx <= len(sub_account_names):
+                                selected_sub_account_name = sub_account_names[choice_idx - 1]
+                            else:
+                                # Wenn die Zahl außerhalb des Bereichs ist, versuche es als Namen
+                                if sub_account_input in current_user.sub_accounts:
+                                    selected_sub_account_name = sub_account_input
+                                else:
+                                    print(f"Invalid choice or sub-account name '{sub_account_input}'. Defaulting to Main.")
+                                    selected_sub_account_name = "Main" # Oder Fehler werfen
+                        except ValueError:
+                            # Eingabe war kein Integer, also als Name behandeln
+                            if sub_account_input in current_user.sub_accounts:
+                                selected_sub_account_name = sub_account_input
+                            else:
+                                print(f"Sub-account '{sub_account_input}' not found. Defaulting to Main.")
+                                selected_sub_account_name = "Main" # Oder Fehler werfen
+
+                    print(f"Depositing to: {selected_sub_account_name}") # Debug
+
+                    try:
+                        amount = float(input("Enter deposit amount: "))
+                        success, message = current_user.deposit(amount, selected_sub_account_name)
+                        print(message)
+                        if success:
+                            banking_system.save_accounts()
+                    except ValueError:
+                        print("Invalid amount. Please enter a number.")
+
+
+                elif choice == "3":
+                    # Withdraw
+                    print("\n=== Withdraw ===")
+
+                    sub_account_names = list(current_user.sub_accounts.keys())
+                    print("Available sub-accounts:")
+                    for i, name in enumerate(sub_account_names, 1):
+                        print(f"{i}. {name}: {display_balance(current_user, sub_account=name)}")
+
+                    sub_account_input = input(
+                        f"Enter choice (1-{len(sub_account_names)}) or sub-account name (or press Enter for Main): ").strip()
+                    selected_sub_account_name = "Main"  # Default
+
+                    if not sub_account_input:  # User pressed Enter
+                        selected_sub_account_name = "Main"
+                    else:
+                        try:
+                            # Versuche, die Eingabe als Index zu interpretieren
+                            choice_idx = int(sub_account_input)
+                            if 1 <= choice_idx <= len(sub_account_names):
+                                selected_sub_account_name = sub_account_names[choice_idx - 1]
+                            else:
+                                # Wenn die Zahl außerhalb des Bereichs ist, versuche es als Namen
+                                if sub_account_input in current_user.sub_accounts:
+                                    selected_sub_account_name = sub_account_input
+                                else:
+                                    print(f"Invalid choice or sub-account name '{sub_account_input}'. Defaulting to Main.")
+                                    selected_sub_account_name = "Main"  # Oder Fehler werfen
+                        except ValueError:
+                            # Eingabe war kein Integer, also als Name behandeln
+                            if sub_account_input in current_user.sub_accounts:
+                                selected_sub_account_name = sub_account_input
+                            else:
+                                print(f"Sub-account '{sub_account_input}' not found. Defaulting to Main.")
+                                selected_sub_account_name = "Main"  # Oder Fehler werfen
+
+                    print(f"Withdrawing from: {selected_sub_account_name}")  # Debug
+
+                    try:
+                        amount = float(input("Enter withdrawal amount: "))
+                        success, message = current_user.withdraw(amount, selected_sub_account_name)
+                        print(message)
+                        if success:
+                            banking_system.save_accounts()
+                    except ValueError:
+                        print("Invalid amount. Please enter a number.")
+
+
+            elif choice == "4":
+                    # Transfer
+                    print("\n=== Transfer ===")
+                    print("1. Transfer between sub-accounts")
+                    print("2. Transfer to another account")
+
+                    transfer_type = input("Select transfer type: ")
+
+                    if transfer_type == "1":
+                        # Transfer between sub-accounts
+                        print("\nAvailable sub-accounts:")
+                        for i, name in enumerate(current_user.sub_accounts.keys(), 1):
+                            print(f"{i}. {name}: {display_balance(current_user, sub_account=name)}")
+
+                        from_account = input("Transfer from (sub-account name): ")
+                        to_account = input("Transfer to (sub-account name): ")
+
+                        try:
+                            amount = float(input("Enter transfer amount: "))
+                            # Check if source has enough funds
+                            if current_user.get_balance(from_account) < amount:
+                                print(f"Insufficient funds in {from_account} sub-account.")
+                            success, message = current_user.transfer_between_sub_accounts(from_account, to_account, amount)
+                            print(message)
+                            if success:
+                                banking_system.save_accounts()
+                            if not success:
+                                print("Transfer failed. Please check your balance and try again.")
+
+                        except ValueError:
+                            print("Invalid amount. Please enter a number.")
+
+                    elif transfer_type == "2":
+                        # Transfer to another account
+                        try:
+                            target_customer_no_str = input("Enter recipient's Customer Number: ")  # Frage nach Kundennummer
+                            target_account = banking_system.get_account_by_customer_number(
+                                target_customer_no_str)  # Verwende die richtige Methode
+
+                            if not target_account:
+                                print(
+                                    f"No account found with Customer Number {target_customer_no_str}.")  # Angepasste Meldung
+                                continue
+
+                            print(f"Recipient: {target_account.owner}")
+
+                            # Show source sub-accounts
+                            print("\nTransfer from which sub-account:")
+                            for i, name in enumerate(current_user.sub_accounts.keys(), 1):
+                                print(f"{i}. {name}: {display_balance(current_user, sub_account=name)}")
+
+                            from_account = input("Enter sub-account name (or press Enter for Main): ").strip()
+                            if not from_account:
+                                from_account = "Main"
+
+                            amount = float(input("Enter transfer amount: "))
+
+                            # Check if source has enough funds
+                            if current_user.get_balance(from_account) < amount:
+                                print(f"Insufficient funds in {from_account} sub-account.")
+                                continue
+
+                            # Withdraw from source
+                            success, message = current_user.withdraw(amount, from_account)
+                            if not success:
+                                print(message)
+                                continue
+
+                            # Deposit to target
+                            success, message = target_account.deposit(amount)
+                            if success:
+                                print(f"Successfully transferred {amount}€ to {target_account.owner}.")
+                                banking_system.save_accounts()
+                            else:
+                                # Rollback if deposit fails
+                                current_user.deposit(amount, from_account)
+                                print(f"Transfer failed: {message}")
+
+                        except ValueError:
+                            print("Invalid input. Please enter valid numbers.")
+                    else:
+                        print("Invalid option.")
+
+                elif choice == "5":
+                    # Transaction History
+                    print("\n=== Transaction History ===")
+                    if not current_user.transaction_history:
+                        print("No transactions found.")
+                    else:
+                        for i, transaction in enumerate(current_user.transaction_history, 1):
+                            print(f"\nTransaction {i}:")
+                            for key, value in transaction.items():
+                                print(f"{key.capitalize()}: {value}")
+
+                elif choice == "7":
+                    # Manage Sub-Accounts
+                    print("\n=== Manage Sub-Accounts ===")
+                    print("1. Create new sub-account")
+                    print("2. Rename sub-account")
+                    print("3. List all sub-accounts")
+                elif choice == "8":  # DEVELOPER TOOLS
+                    print("\n=== Developer Tools ===")
+                    print("1. Run Standard Dev Tools")
+                    print("2. Activate AI Data Collection")
+                    print("3. Back to Main Menu")
+
+                    dev_choice = input("Enter your choice: ")
+                    sub_choice = input("Enter your choice: ")
+
+                    if sub_choice == "1":
+                        name = input("Enter new sub-account name: ")
+                        try:
+                            initial = float(input("Enter initial transfer amount from Main account (0 for none): "))
+                            success, message = current_user.create_sub_account(name, initial)
+                            print(message)
+                            if success:
+                                banking_system.save_accounts()
+                        except ValueError:
+                            print("Invalid amount. Please enter a number.")
+
+                    elif sub_choice == "2":
+                        print("\nCurrent sub-accounts:")
+                        for name in current_user.sub_accounts.keys():
+                            if name != "Main":  # Can't rename Main
+                                print(f"- {name}")
+
+                        old_name = input("Enter sub-account to rename: ")
+                        new_name = input("Enter new name: ")
+
+                        success, message = current_user.rename_sub_account(old_name, new_name)
+                        print(message)
+                        if success:
+                            banking_system.save_accounts()
+
+                    elif sub_choice == "3":
+                        print("\nAll Sub-Accounts:")
+                        for name, balance in current_user.sub_accounts.items():
+                            print(f"{name}: {display_balance(current_user, sub_account=name)}")
+
+                    else:
+                        print("Invalid option.")
+
+                elif choice == "9":
+                    # Change Display Currency
+                    preferred_currency = select_currency()
+                    print(f"Display currency changed to {preferred_currency}")
+
+                elif choice == "10":
+                    logout()
+
+                else:
+                    print("Invalid choice. Please try again.")
+
+        # Manager logged in
+        elif is_manager:
+                if choice == "1":
+                    # View All Accounts
+                    accounts = banking_system.list_all_accounts()
+                    print(f"\n=== All Accounts ({len(accounts)}) ===")
+                    for account in accounts:
+                        print(
+                            f"ID: {account.id}, Owner: {account.owner}, Type: {account.account_type}, Balance: {display_balance(account)}")
+
+                elif choice == "2":
+                    # Search Accounts
+                    print("\n=== Search Accounts ===")
+                    print("1. Search by name")
+                    print("2. Search by ID")
+
+                    search_type = input("Enter search type: ")
+
+                    if search_type == "1":
+                        name = input("Enter name to search: ")
+                        matching_accounts = banking_system.get_accounts_by_owner(name)
+
+                        if not matching_accounts:
+                            print(f"No accounts found for '{name}'.")
+                        else:
+                            print(f"\nFound {len(matching_accounts)} accounts:")
+                            for account in matching_accounts:
+                                print(
+                                    f"ID: {account.id}, Owner: {account.owner}, Type: {account.account_type}, Balance: {display_balance(account)}")
+
+                    elif search_type == "2":
+                        try:
+                            id_num = int(input("Enter account ID: "))
+                            account = banking_system.get_account(id_num)
+
+                            if account:
+                                print(f"\nAccount Details:")
+                                print(f"ID: {account.id}")
+                                print(f"Owner: {account.owner}")
+                                print(f"Customer Number: {account.customer_number}")
+                                print(f"Account Type: {account.account_type}")
+                                print(f"Balance: {display_balance(account)}")
+
+                                # Display address if available
+                                if account.address:
+                                    print("\nAddress:")
+                                    for key, value in account.address.items():
+                                        print(f"{key.capitalize()}: {value}")
+
+                                # Display sub-accounts
+                                print("\nSub-Accounts:")
+                                for name, balance in account.sub_accounts.items():
+                                    print(f"{name}: {display_balance(account, sub_account=name)}")
+                            else:
+                                print(f"No account found with ID {id_num}.")
+
+                        except ValueError:
+                            print("Invalid ID format.")
+                    else:
+                        print("Invalid option.")
+
+                elif choice == "3":
+                    # Create Account
+                    create_account()
+
+            elif choice == "4":
+                    # Delete Account
+                    try:
+                        id_num = int(input("Enter account ID to delete: "))
+                        confirm = input(f"Are you sure you want to delete account {id_num}? (y/n): ")
+
+                        if confirm.lower() == 'y':
+                            success, message = banking_system.delete_account(id_num)
+                            print(message)
+                        else:
+                            print("Deletion cancelled.")
+
+                    except ValueError:
+                        print("Invalid ID format.")
+
+                elif choice == "5":
+                    logout()
+
+                elif choice == "6":  # NEUE OPTION FÜR DEVELOPER TOOLS
+                    run_dev_tools_menu(banking_system_instance=banking_system)
+
+                else:
+                    print("Invalid choice. Please try again.")
+
+
+if __name__ == "__main__":
+    main()'''

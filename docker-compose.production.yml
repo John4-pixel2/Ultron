@@ -1,0 +1,133 @@
+version: '3.8'
+
+services:
+  # Frontend Service
+  frontend:
+    build: ./ai_command_center_frontend
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:8000
+    depends_on:
+      - backend
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # Backend API Service
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    ports:
+      - "8000:8000"
+    environment:
+      - PRODUCTION_MODE=true
+      - DATABASE_URL=sqlite:///app/production.db
+      - REDIS_URL=redis://redis:6379
+      - CORS_ORIGINS=http://localhost:5173,http://localhost:3000
+    depends_on:
+      - redis
+      - weaviate
+    networks:
+      - app-network
+    restart: unless-stopped
+    volumes:
+      - ./data:/app/data
+      - ./.mission_data:/app/.mission_data
+
+  # Redis for caching and session management
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - app-network
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+  # Weaviate Vector Database for AI University
+  weaviate:
+    image: semitechnologies/weaviate:1.27.0
+    ports:
+      - "8080:8080"
+      - "50051:50051"
+    environment:
+      - QUERY_DEFAULTS_LIMIT: 20
+      - AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: 'true'
+      - DEFAULT_VECTORIZER_MODULE: 'none'
+      - CLUSTER_HOSTNAME: 'node1'
+      - PERSISTENCE_DATA_PATH: "/var/lib/weaviate"
+      - ENABLE_MODULES: ""
+      - LOG_LEVEL: "info"
+      - ENABLE_CUDA: '0'
+      - GRPC_ENABLED: 'true'
+      - GRPC_PORT: '50051'
+    volumes:
+      - weaviate_data:/var/lib/weaviate
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # Master Sommelier Service
+  master-sommelier:
+    build:
+      context: .
+      dockerfile: Dockerfile.sommelier
+    environment:
+      - PRODUCTION_MODE=true
+      - API_BASE_URL=http://backend:8000
+      - WEAVIATE_URL=http://weaviate:8080
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - backend
+      - weaviate
+      - redis
+    networks:
+      - app-network
+    restart: unless-stopped
+    volumes:
+      - ./.mission_data:/app/.mission_data
+      - ./logs:/app/logs
+
+  # Psychology Testing Service
+  psychology-testing:
+    build:
+      context: .
+      dockerfile: Dockerfile.psychology
+    environment:
+      - PRODUCTION_MODE=true
+      - API_BASE_URL=http://backend:8000
+      - DASHBOARD_URL=http://frontend:5173
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # CodeRabbit AI Integration Service
+  coderabbit-integration:
+    build:
+      context: .
+      dockerfile: Dockerfile.coderabbit
+    environment:
+      - PRODUCTION_MODE=true
+      - CODE_RABBIT_API_KEY=${CODE_RABBIT_API_KEY}
+      - API_BASE_URL=http://backend:8000
+    depends_on:
+      - backend
+    networks:
+      - app-network
+    restart: unless-stopped
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  redis_data:
+  weaviate_data:
+  production_data:
+  logs:

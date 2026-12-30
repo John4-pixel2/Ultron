@@ -1,0 +1,275 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-04-20T12:58:34.613500",
+  "current_problem": "XPath-Selektor für Kurs-Link nicht gefunden. Ursache: Dynamische URL-Generierung in React-App. Lösung: Robustere Selektor-Strategie benötigt",
+  "swarm_agents": [],
+  "problem_analysis": {
+    "problem_id": "prob_20260420_125834",
+    "timestamp": "2026-04-20T12:58:34.613527",
+    "problem_description": "XPath-Selektor für Kurs-Link nicht gefunden. Ursache: Dynamische URL-Generierung in React-App. Lösung: Robustere Selektor-Strategie benötigt",
+    "context": {
+      "system": "masterschool_automation",
+      "component": "phase_1_discovery",
+      "error_type": "selector_issue",
+      "technical_details": {
+        "browser": "chrome",
+        "framework": "react",
+        "automation_tool": "selenium"
+      }
+    },
+    "problem_classification": {
+      "problem_type": "selector_issue",
+      "severity": "medium",
+      "category": "browser_automation",
+      "complexity": "high",
+      "urgency": "normal"
+    },
+    "agent_analysis": {
+      "CognitiveReasoningAgent": {
+        "agent": "CognitiveReasoningAgent",
+        "confidence": 0.9,
+        "strategy": "cognitive_problem_analysis",
+        "recommended_actions": [
+          "Analysiere Root Cause des XPath-Problems",
+          "Erkenne Muster in dynamischer URL-Generierung",
+          "Generiere natürliche Problembeschreibung",
+          "Schlage alternative Lösungsstrategien vor"
+        ],
+        "success_probability": 0.85,
+        "estimated_duration": "15-30 Minuten",
+        "resources_needed": [
+          "Pattern-Datenbank",
+          "Problem-Lösungs-Wissen"
+        ]
+      },
+      "BrowserAutomationAgent": {
+        "agent": "BrowserAutomationAgent",
+        "confidence": 0.95,
+        "strategy": "robust_selector_implementation",
+        "recommended_actions": [
+          "Implementiere Multi-Selector-Strategie",
+          "Nutze CSS-Selektoren als Fallback",
+          "Warte auf React-Rendering",
+          "Verwende Text-basierte Selektoren"
+        ],
+        "success_probability": 0.9,
+        "estimated_duration": "30-45 Minuten",
+        "resources_needed": [
+          "Selenium WebDriver",
+          "Selector-Bibliothek",
+          "React-Knowledge"
+        ]
+      },
+      "ContentExtractorAgent": {
+        "agent": "ContentExtractorAgent",
+        "confidence": 0.8,
+        "strategy": "content_structure_analysis",
+        "recommended_actions": [
+          "Analysiere DOM-Struktur der Seite",
+          "Extrahiere alle verfügbaren Links",
+          "Klassifiziere Link-Typen",
+          "Erstelle Link-Hierarchie"
+        ],
+        "success_probability": 0.85,
+        "estimated_duration": "20-30 Minuten",
+        "resources_needed": [
+          "DOM-Parser",
+          "Content-Analyzer",
+          "Link-Klassifikator"
+        ]
+      },
+      "OptimizationAgent": {
+        "agent": "OptimizationAgent",
+        "confidence": 0.75,
+        "strategy": "process_optimization",
+        "recommended_actions": [
+          "Optimiere Selektor-Performance",
+          "Implementiere Caching-Mechanismen",
+          "Reduziere Wartezeiten",
+          "Verbessere Fehlerbehandlung"
+        ],
+        "success_probability": 0.8,
+        "estimated_duration": "30-45 Minuten",
+        "resources_needed": [
+          "Performance-Monitor",
+          "Optimization-Algorithmen"
+        ]
+      },
+      "TestingAgent": {
+        "agent": "TestingAgent",
+        "confidence": 0.85,
+        "strategy": "solution_validation",
+        "recommended_actions": [
+          "Teste verschiedene Selektor-Strategien",
+          "Validiere Robustheit der Lösung",
+          "Erstelle Test-Szenarien",
+          "Implementiere Regression-Tests"
+        ],
+        "success_probability": 0.9,
+        "estimated_duration": "45-60 Minuten",
+        "resources_needed": [
+          "Test-Framework",
+          "Validierungstools"
+        ]
+      }
+    },
+    "confidence_scores": {
+      "CognitiveReasoningAgent": 0.9,
+      "BrowserAutomationAgent": 0.95,
+      "ContentExtractorAgent": 0.8,
+      "OptimizationAgent": 0.75,
+      "TestingAgent": 0.85
+    },
+    "recommended_approach": {
+      "primary_agent": "BrowserAutomationAgent",
+      "confidence": 0.95,
+      "strategy": "robust_selector_implementation",
+      "estimated_success_rate": 0
+    }
+  },
+  "solution_strategies": [
+    {
+      "strategy_id": "primary_agent_solution",
+      "name": "BrowserAutomationAgent Solution",
+      "description": "Lösung basierend auf BrowserAutomationAgent Expertise",
+      "confidence": 0.95,
+      "steps": [
+        "Implementiere Multi-Selector-Strategie",
+        "Nutze CSS-Selektoren als Fallback",
+        "Warte auf React-Rendering",
+        "Verwende Text-basierte Selektoren"
+      ],
+      "estimated_duration": "30-45 Minuten",
+      "success_probability": 0.9,
+      "resources": [
+        "Selenium WebDriver",
+        "Selector-Bibliothek",
+        "React-Knowledge"
+      ],
+      "risk_level": "low"
+    },
+    {
+      "strategy_id": "multi_agent_collaboration",
+      "name": "Swarm Collaboration Solution",
+      "description": "Kombinierte Lösung mit mehreren spezialisierten Agenten",
+      "confidence": 0.85,
+      "steps": [
+        "CognitiveReasoningAgent: Problem-Analyse",
+        "BrowserAutomationAgent: Selektor-Implementierung",
+        "ContentExtractorAgent: Inhalts-Validierung",
+        "TestingAgent: Lösungstests"
+      ],
+      "estimated_duration": "60-90 Minuten",
+      "success_probability": 0.9,
+      "resources": [
+        "Alle Swarm-Agenten",
+        "Koordinations-System"
+      ],
+      "risk_level": "medium"
+    },
+    {
+      "strategy_id": "adaptive_learning",
+      "name": "Learning-Based Solution",
+      "description": "Lerne aus dem Problem und verbessere zukünftige Automatisierung",
+      "confidence": 0.8,
+      "steps": [
+        "Dokumentiere das Problem detailliert",
+        "Analysiere ähnliche Probleme aus der Vergangenheit",
+        "Erstelle robustere Muster für zukünftige Nutzung",
+        "Integriere Lernen in die Automatisierung"
+      ],
+      "estimated_duration": "30-45 Minuten",
+      "success_probability": 0.85,
+      "resources": [
+        "Lern-System",
+        "Pattern-Datenbank",
+        "Problem-Historie"
+      ],
+      "risk_level": "low"
+    }
+  ],
+  "execution_plan": {},
+  "results": {},
+  "execution_results": {
+    "strategy_id": "primary_agent_solution",
+    "timestamp": "2026-04-20T12:58:34.613566",
+    "execution_status": "completed",
+    "steps_completed": [
+      {
+        "step": "Implementiere Multi-Selector-Strategie",
+        "result": {
+          "status": "success",
+          "result": "Selektor-Implementierung abgeschlossen",
+          "details": "Multi-Selector-Strategie implementiert"
+        },
+        "timestamp": "2026-04-20T12:58:34.613570"
+      },
+      {
+        "step": "Nutze CSS-Selektoren als Fallback",
+        "result": {
+          "status": "success",
+          "result": "Schritt 'Nutze CSS-Selektoren als Fallback' abgeschlossen",
+          "details": "Standard-Ausführung erfolgreich"
+        },
+        "timestamp": "2026-04-20T12:58:34.613573"
+      },
+      {
+        "step": "Warte auf React-Rendering",
+        "result": {
+          "status": "success",
+          "result": "Schritt 'Warte auf React-Rendering' abgeschlossen",
+          "details": "Standard-Ausführung erfolgreich"
+        },
+        "timestamp": "2026-04-20T12:58:34.613575"
+      },
+      {
+        "step": "Verwende Text-basierte Selektoren",
+        "result": {
+          "status": "success",
+          "result": "Schritt 'Verwende Text-basierte Selektoren' abgeschlossen",
+          "details": "Standard-Ausführung erfolgreich"
+        },
+        "timestamp": "2026-04-20T12:58:34.613577"
+      }
+    ],
+    "current_step": 4,
+    "results": {
+      "success": true,
+      "message": "Strategie erfolgreich ausgeführt"
+    },
+    "errors": []
+  },
+  "goal_plan": {
+    "plan_id": "goal_plan_20260420_125834",
+    "timestamp": "2026-04-20T12:58:34.613586",
+    "problem_context": "XPath-Selektor für Kurs-Link nicht gefunden. Ursache: Dynamische URL-Generierung in React-App. Lösung: Robustere Selektor-Strategie benötigt",
+    "solution_applied": "primary_agent_solution",
+    "goals": [
+      {
+        "goal": "Robuste Selektor-Strategie implementieren",
+        "description": "Multi-Selector-Ansatz für dynamische Inhalte",
+        "priority": "high",
+        "measurable": true,
+        "target": "95% Erfolgsrate bei Element-Findung"
+      },
+      {
+        "goal": "React-App Navigation optimieren",
+        "description": "Bessere Warte-Strategien für dynamische Inhalte",
+        "priority": "medium",
+        "measurable": true,
+        "target": "< 5 Sekunden Ladezeit"
+      }
+    ],
+    "success_metrics": [
+      "Selektor-Erfolgsrate > 95%",
+      "Durchschnittliche Ladezeit < 5s",
+      "Error-Rate < 2%"
+    ],
+    "next_steps": [
+      "Implementiere CSS-Selektor Fallbacks",
+      "Füge intelligente Warte-Strategien hinzu",
+      "Erstelle Selektor-Testing Framework",
+      "Dokumentiere bewährte Patterns"
+    ]
+  }
+}

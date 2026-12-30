@@ -1,0 +1,17 @@
+-- OPTIONAL_SERVICE_ROLE_POLICIES.sql
+--
+-- Zweck: Optionale Schreib-Policies, die mit dem 'service_role' Key erstellt werden können.
+--
+-- WICHTIGER HINWEIS: Policies, die den 'service_role' Key verwenden, umgehen Row Level Security (RLS).
+-- Verwenden Sie diese Policies nur mit äußerster Vorsicht und nur für spezifische,
+-- administrative Backend-Operationen, bei denen eine Umgehung von RLS absolut notwendig ist.
+-- Missbrauch kann zu schwerwiegenden Sicherheitslücken führen.
+
+-- Beispiel für eine Policy, die nur mit 'service_role' funktioniert (auskommentiert):
+-- CREATE POLICY "Allow service role to insert into audit_logs"
+-- ON public.audit_logs FOR INSERT WITH CHECK (true);
+--
+-- ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+--
+-- Bevor Sie eine solche Policy aktivieren, stellen Sie sicher, dass der Zugriff auf den 'service_role' Key
+-- streng kontrolliert wird und die Operationen, die ihn nutzen, sorgfältig geprüft sind.

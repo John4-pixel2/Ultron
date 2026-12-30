@@ -1,0 +1,67 @@
+# 🚀 Master Sommelier Engine - Production Requirements
+
+# Core Dependencies
+streamlit>=1.29.0
+fastapi>=0.104.0
+uvicorn>=0.24.0
+pydantic>=2.5.0
+python-dotenv>=1.0.0
+python-multipart>=0.0.6
+
+# AI & ML Dependencies
+torch>=2.9.0
+transformers>=4.57.0
+accelerate>=1.13.0
+airllm>=2.11.0
+bitsandbytes>=0.49.0
+optimum>=2.1.0
+
+# Database & Storage
+supabase>=2.7.0
+psycopg2-binary>=2.9.0
+sqlalchemy>=2.0.0
+
+# Performance & Monitoring
+psutil>=5.9.0
+cachetools>=5.3.0
+prometheus-client>=0.19.0
+
+# Utilities
+requests>=2.32.0
+aiofiles>=23.2.0
+pyyaml>=6.0.1
+tqdm>=4.67.1
+numpy>=2.3.4
+scipy>=1.16.3
+
+# Development & Testing
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+black>=23.12.0
+flake8>=6.1.0
+mypy>=1.8.0
+
+# Security
+cryptography>=41.0.0
+passlib>=1.7.4
+python-jose>=3.3.0
+
+# Verdent AI Integration
+aiohttp>=3.9.0
+asyncio-mqtt>=0.16.0
+websockets>=12.0
+npx>=0.1.0  # For MCP server management
+firebase-admin>=6.2.0
+ollama>=0.3.0  # Local LLM integration
+
+# MCP Server Dependencies (npm packages, not pip — install via `npx`, do not uncomment here)
+# npm: @modelcontextprotocol/server-postgres
+# npm: @modelcontextprotocol/server-firebase
+# npm: @modelcontextprotocol/server-filesystem
+# npm: @modelcontextprotocol/server-github
+# npm: @modelcontextprotocol/server-ollama
+
+# Optional: For enhanced features
+# openai>=1.6.0  # Uncomment for OpenAI integration
+# plotly>=5.17.0  # Uncomment for enhanced visualizations
+# redis>=5.0.0    # Uncomment for caching

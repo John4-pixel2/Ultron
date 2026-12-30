@@ -1,0 +1,12 @@
+python-telegram-bot==20.3
+python-dotenv==1.0.0
+schedule==1.2.0
+playwright==1.40.0
+ollama==0.1.8
+httpx==0.24.1
+requests==2.31.0
+beautifulsoup4==4.12.2
+pytest==7.4.4
+pytest-asyncio==0.21.1
+pytest-playwright==0.7.2
+streamlit==1.28.0

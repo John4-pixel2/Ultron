@@ -1,0 +1,12 @@
+{
+  "tick": 14,
+  "resources": {
+    "compute": 0.9085000000000003,
+    "knowledge": 0.6616666666666668,
+    "trust": 0.9333333333333335,
+    "revenue": 0.0
+  },
+  "agents_active": 1,
+  "event_count": 14,
+  "metadata": {}
+}

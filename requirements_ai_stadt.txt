@@ -1,0 +1,16 @@
+# AI-Stadt Bot Requirements
+# Funktionierende App - keine Experimente mehr!
+
+# Core Dependencies
+python-telegram-bot==20.7  # Telegram Bot API
+python-dotenv==1.0.0      # Environment Variables
+
+# Unsere AI-Systeme (bereits vorhanden)
+# - sommelier_edge_integration.py
+# - sommelier_with_harvester.py  
+# - knowledge_harvester.py
+
+# Optional für spätere Erweiterungen
+# gradio==4.7.1              # Falls wir Web-Interface brauchen
+# fastapi==0.104.1            # Falls wir API brauchen
+# uvicorn==0.24.0             # Falls wir Server brauchen

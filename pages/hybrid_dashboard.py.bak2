@@ -1,0 +1,592 @@
+#!/usr/bin/env python3
+"""
+🍷🚀 Master Sommelier + Verdent Hybrid System Dashboard
+Integration of proactive insights with specialized agent capabilities
+"""
+
+import asyncio
+import json
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Dict, List, Any
+
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
+from plotly.subplots import make_subplots
+
+# Add project root to path
+PROJECT_ROOT = Path(__file__).parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+# Page configuration
+st.set_page_config(
+    page_title="🍷🚀 Master Sommelier + Verdent Hybrid System",
+    page_icon="🍷🚀",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+# Load CSS
+design_system_css = Path(__file__).parent.parent / "static" / "css" / "modern_design_system.css"
+if design_system_css.exists():
+    with open(design_system_css, "r") as f:
+        st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
+
+# Enhanced CSS for hybrid system
+st.markdown("""
+<style>
+    .hybrid-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+        padding: 2rem;
+        border-radius: 15px;
+        color: white;
+        margin-bottom: 2rem;
+        text-align: center;
+    }
+    .insight-card {
+        background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+        padding: 1.5rem;
+        border-radius: 12px;
+        margin: 1rem 0;
+        border-left: 5px solid #ff6b6b;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    .agent-card {
+        background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+        padding: 1.2rem;
+        border-radius: 10px;
+        margin: 0.8rem 0;
+        border-left: 4px solid #4ecdc4;
+        transition: transform 0.2s;
+    }
+    .agent-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+    }
+    .metric-highlight {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        color: white;
+        padding: 1rem;
+        border-radius: 10px;
+        text-align: center;
+        font-weight: bold;
+    }
+    .status-active { color: #10b981; font-weight: bold; }
+    .status-idle { color: #f59e0b; font-weight: bold; }
+    .status-error { color: #ef4444; font-weight: bold; }
+    .priority-high { border-left-color: #dc3545; }
+    .priority-medium { border-left-color: #ff9500; }
+    .priority-low { border-left-color: #28a745; }
+</style>
+""", unsafe_allow_html=True)
+
+# Initialize session state
+if "hybrid_insights" not in st.session_state:
+    st.session_state.hybrid_insights = []
+if "agent_tasks" not in st.session_state:
+    st.session_state.agent_tasks = {}
+if "system_metrics" not in st.session_state:
+    st.session_state.system_metrics = {}
+
+def load_agent_config():
+    """Load agent configuration"""
+    try:
+        with open(PROJECT_ROOT / "config" / "agents.json", "r") as f:
+            return json.load(f)
+    except Exception as e:
+        st.error(f"Error loading agent config: {e}")
+        return []
+
+def generate_proactive_insights() -> List[Dict]:
+    """Generate proactive insights combining Master Sommelier and Verdent analysis"""
+    insights = []
+    
+    # Dashboard Enhancement Opportunity
+    insights.append({
+        "id": "dashboard_enhancement",
+        "type": "suggestion",
+        "title": "Dashboard Enhancement Opportunity",
+        "description": "Your dashboard could benefit from Master Sommelier integration with proactive insights and real-time monitoring.",
+        "confidence": 0.80,
+        "priority": "high",
+        "action_items": [
+            "Add Master Sommelier to dashboard",
+            "Implement proactive insights display",
+            "Add real-time monitoring",
+            "Integrate Verdent agent status"
+        ],
+        "context": {"dashboard_exists": True},
+        "timestamp": datetime.now()
+    })
+    
+    # Automation Opportunity
+    insights.append({
+        "id": "automation_opportunity",
+        "type": "automation",
+        "title": "Large Codebase Automation Opportunity",
+        "description": "Large codebase could benefit from automated monitoring and optimization using Verdent agents.",
+        "confidence": 0.70,
+        "priority": "medium",
+        "action_items": [
+            "Set up automated code analysis",
+            "Implement CI/CD optimizations",
+            "Add performance monitoring",
+            "Deploy code_reviewer and test_generator agents"
+        ],
+        "context": {"file_count": 39724},
+        "timestamp": datetime.now()
+    })
+    
+    # Verdent Agents Opportunity
+    insights.append({
+        "id": "verdant_agents",
+        "type": "optimization",
+        "title": "Untapped Verdent Agents",
+        "description": "Several specialized Verdent agents are available but not actively utilized in workflows.",
+        "confidence": 0.70,
+        "priority": "medium",
+        "action_items": [
+            "Utilize frontend_builder for UI improvements",
+            "Deploy backend_builder for API optimization",
+            "Activate test_generator for quality assurance",
+            "Engage security_analyst for vulnerability assessment"
+        ],
+        "context": {
+            "unused_agents": [
+                "frontend_builder", "backend_builder", "test_generator",
+                "code_reviewer", "devops_engineer", "security_analyst",
+                "database_architect", "ui_ux_designer"
+            ]
+        },
+        "timestamp": datetime.now()
+    })
+    
+    # Environment Security
+    insights.append({
+        "id": "env_security",
+        "type": "security",
+        "title": "Environment Files Security Review",
+        "description": "Multiple environment files detected. Ensure proper security measures are in place.",
+        "confidence": 0.60,
+        "priority": "medium",
+        "action_items": [
+            "Add .env files to .gitignore",
+            "Review sensitive data exposure",
+            "Use environment-specific configs",
+            "Implement secrets management"
+        ],
+        "context": {
+            "env_files": [
+                ".env.env.backup", ".env.local", ".env.development.backup",
+                ".env.ai_stadt", ".env.save", ".env", ".env.example", ".env.development"
+            ]
+        },
+        "timestamp": datetime.now()
+    })
+    
+    return insights
+
+def get_agent_status() -> Dict:
+    """Get status of all agents including Verdent specialists"""
+    agents = load_agent_config()
+    agent_status = {}
+    
+    for agent in agents:
+        # Simulate agent status (in real implementation, this would query actual agents)
+        import random
+        status = random.choice(["active", "idle", "busy"])
+        
+        agent_status[agent["handle"]] = {
+            "name": agent["name"],
+            "title": agent["title"],
+            "description": agent["description"],
+            "status": status,
+            "tasks_completed": random.randint(10, 500),
+            "success_rate": round(random.uniform(0.85, 0.99), 2),
+            "last_active": datetime.now() - timedelta(minutes=random.randint(1, 60)),
+            "capabilities": agent["description"].split(", ")
+        }
+    
+    return agent_status
+
+def show_hybrid_header():
+    """Display the hybrid system header"""
+    st.markdown("""
+    <div class="hybrid-header">
+        <h1>🍷🚀 Master Sommelier + Verdent Hybrid System</h1>
+        <p>Proactive Intelligence meets Specialized Agent Excellence</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+def show_proactive_insights():
+    """Display proactive insights section"""
+    st.header("🧠 Proactive Insights")
+    
+    col1, col2 = st.columns([3, 1])
+    
+    with col2:
+        if st.button("🔄 Generate Insights", help="Analyze system and generate new insights"):
+            with st.spinner("🧠 Analyzing system..."):
+                insights = generate_proactive_insights()
+                st.session_state.hybrid_insights = insights
+                st.success(f"Generated {len(insights)} insights!")
+    
+    with col1:
+        if st.session_state.hybrid_insights:
+            for insight in st.session_state.hybrid_insights:
+                priority_class = f"priority-{insight['priority']}"
+                
+                st.markdown(f"""
+                <div class="insight-card {priority_class}">
+                    <h4>{insight['type'].title()}: {insight['title']}</h4>
+                    <p>{insight['description']}</p>
+                    <p><strong>Confidence:</strong> {insight['confidence']:.2f} | <strong>Priority:</strong> {insight['priority'].upper()}</p>
+                </div>
+                """, unsafe_allow_html=True)
+                
+                if insight.get('action_items'):
+                    st.markdown("**📋 Action Items:**")
+                    for item in insight['action_items']:
+                        st.checkbox(item, key=f"action_{insight['id']}_{item}")
+        else:
+            st.info("No insights generated yet. Click 'Generate Insights' to analyze your system.")
+
+def main():
+    """Main application entry point"""
+    show_hybrid_header()
+    
+    # Sidebar navigation
+    st.sidebar.title("🧭 Hybrid Control")
+    page = st.sidebar.selectbox(
+        "Choose Section",
+        [
+            "🧠 Proactive Insights",
+            "🤖 Verdent Agents", 
+            "📊 System Metrics",
+            "🎯 Action Center"
+        ]
+    )
+    
+    # Generate initial insights if none exist
+    if not st.session_state.hybrid_insights:
+        st.session_state.hybrid_insights = generate_proactive_insights()
+    
+    # Route to appropriate page
+    if page == "🧠 Proactive Insights":
+        show_proactive_insights()
+    elif page == "🤖 Verdent Agents":
+        st.header("🤖 Verdent Agent Ecosystem")
+        agent_status = get_agent_status()
+        
+        # Agent status overview
+        col1, col2, col3, col4 = st.columns(4)
+        
+        with col1:
+            active_agents = len([a for a in agent_status.values() if a["status"] == "active"])
+            st.metric("🟢 Active Agents", active_agents)
+        
+        with col2:
+            total_tasks = sum(a["tasks_completed"] for a in agent_status.values())
+            st.metric("📋 Total Tasks", total_tasks)
+        
+        with col3:
+            avg_success = sum(a["success_rate"] for a in agent_status.values()) / len(agent_status)
+            st.metric("✅ Success Rate", f"{avg_success:.1%}")
+        
+        with col4:
+            idle_agents = len([a for a in agent_status.values() if a["status"] == "idle"])
+            st.metric("⏳ Idle Agents", idle_agents)
+        
+        # Agent cards
+        st.subheader("🎯 Agent Status & Capabilities")
+        
+        agent_cols = st.columns(3)
+        for i, (handle, agent_info) in enumerate(agent_status.items()):
+            with agent_cols[i % 3]:
+                status_class = f"status-{agent_info['status']}"
+                st.markdown(f"""
+                <div class="agent-card">
+                    <h4>{agent_info['title']}</h4>
+                    <p class="{status_class}">Status: {agent_info['status'].upper()}</p>
+                    <p>📋 Tasks: {agent_info['tasks_completed']}</p>
+                    <p>✅ Success: {agent_info['success_rate']:.1%}</p>
+                </div>
+                """, unsafe_allow_html=True)
+    
+    elif page == "📊 System Metrics":
+        st.header("📊 System Metrics & Analytics")
+        st.info("System metrics and analytics would appear here with real-time data visualization.")
+    
+    elif page == "🎯 Action Center":
+        st.header("🎯 Action Center")
+        st.info("Action center for implementing insights and deploying agents would appear here.")
+    
+    # Footer
+    st.markdown("---")
+    st.markdown("""
+    <div style="text-align: center; color: #666; margin-top: 2rem;">
+        <p>🍷🚀 Master Sommelier + Verdent Hybrid System | Proactive Intelligence & Specialized Excellence</p>
+        <p>Status: Operational | Last Updated: {}</p>
+    </div>
+    """.format(datetime.now().strftime("%Y-%m-%d %H:%M:%S")), unsafe_allow_html=True)
+
+if __name__ == "__main__":
+    main()
+                        # Async Task Execution
+                        loop = asyncio.new_event_loop()
+                        asyncio.set_event_loop(loop)
+
+                        result = loop.run_until_complete(
+                            bridge.intelligent_task_distribution(
+                                task_input,
+                                {"priority": priority, "privacy_level": privacy},
+                            )
+                        )
+
+                        # Ergebnis anzeigen
+                        st.success("✅ Task erfolgreich abgeschlossen!")
+
+                        st.subheader("📋 Ergebnis")
+                        col_result1, col_result2, col_result3 = st.columns(3)
+
+                        with col_result1:
+                            st.metric("🤖 Engine", result.execution_engine.upper())
+                        with col_result2:
+                            st.metric("⏱️  Zeit", f"{result.execution_time:.2f}s")
+                        with col_result3:
+                            st.metric("🎯 Confidence", f"{result.confidence:.2f}")
+
+                        # Details
+                        with st.expander("📊 Details & Recommendations"):
+                            st.json(result.analysis.__dict__)
+
+                            if result.result.get("recommendations"):
+                                st.subheader("💡 Recommendations")
+                                for rec in result.result.get("recommendations", []):
+                                    st.write(f"• {rec}")
+
+                    except Exception as e:
+                        st.error(f"❌ Task Ausführung fehlgeschlagen: {e}")
+                    finally:
+                        loop.close()
+            else:
+                st.warning("⚠️ Bitte gib eine Task ein")
+
+    with col2:
+        st.subheader("📈 Quick Stats")
+        metrics = bridge.get_routing_metrics()
+
+        st.markdown(
+            f"""
+        <div class="metric-card">
+            <h3>📊 Total Requests</h3>
+            <h2>{metrics.get('total_requests', 0)}</h2>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+
+        st.markdown(
+            f"""
+        <div class="metric-card">
+            <h3>✅ Success Rate</h3>
+            <h2>{metrics.get('success_rate', 0):.1%}</h2>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+
+
+def metrics_page(bridge):
+    """System Metrics Page"""
+
+    st.header("📊 Hybrid System Metrics")
+
+    metrics = bridge.get_routing_metrics()
+
+    # Overview Metrics
+    col1, col2, col3, col4 = st.columns(4)
+
+    with col1:
+        st.metric("🏠 Local", f"{metrics.get('local_percentage', 0):.1f}%")
+    with col2:
+        st.metric("🚀 Verdent", f"{metrics.get('verdant_percentage', 0):.1f}%")
+    with col3:
+        st.metric("🔄 Hybrid", f"{metrics.get('hybrid_percentage', 0):.1f}%")
+    with col4:
+        st.metric("⏱️  Avg Time", f"{metrics.get('average_routing_time', 0):.2f}s")
+
+    # Charts
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.subheader("📊 Execution Distribution")
+
+        # Pie Chart Data
+        chart_data = {
+            "Engine": ["Local", "Verdent", "Hybrid"],
+            "Count": [
+                metrics.get("local_executions", 0),
+                metrics.get("verdant_executions", 0),
+                metrics.get("hybrid_executions", 0),
+            ],
+        }
+
+        st.bar_chart(chart_data)
+
+    with col2:
+        st.subheader("📈 Performance Trends")
+
+        # Performance over time (simulated)
+        time_data = {
+            "Time": ["Now-5", "Now-4", "Now-3", "Now-2", "Now-1", "Now"],
+            "Response Time": [
+                1.2,
+                1.5,
+                1.1,
+                1.8,
+                1.3,
+                metrics.get("average_routing_time", 0),
+            ],
+        }
+
+        st.line_chart(time_data)
+
+    # Detailed Metrics
+    st.subheader("🔍 Detailed Metrics")
+    st.json(metrics)
+
+
+def insights_page(bridge):
+    """Proactive Insights Page"""
+
+    st.header("🧠 Proactive Insights")
+
+    if st.button("🔄 Insights Refresh"):
+        with st.spinner("🧠 Generiere proaktive Insights..."):
+            try:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+
+                insights = loop.run_until_complete(bridge.get_proactive_insights())
+
+                if insights:
+                    for i, insight in enumerate(insights):
+                        priority_color = {
+                            "high": "error",
+                            "medium": "warning",
+                            "low": "success",
+                        }.get(insight.priority, "info")
+
+                        with st.expander(
+                            f"🎯 {insight.title} ({insight.priority.upper()})"
+                        ):
+                            st.write(f"**Type:** {insight.type}")
+                            st.write(f"**Description:** {insight.description}")
+                            st.write(f"**Confidence:** {insight.confidence:.2f}")
+
+                            if insight.action_items:
+                                st.write("**Action Items:**")
+                                for item in insight.action_items:
+                                    st.write(f"• {item}")
+
+                            if insight.context:
+                                st.write("**Context:**")
+                                st.json(insight.context)
+                else:
+                    st.info("📭 Keine proaktiven Insights verfügbar")
+
+                loop.close()
+
+            except Exception as e:
+                st.error(f"❌ Insights Generierung fehlgeschlagen: {e}")
+
+    else:
+        st.info("👆 Klicke auf '🔄 Insights Refresh' um proaktive Insights zu laden")
+
+
+def engine_status_page(bridge):
+    """Engine Status Page"""
+
+    st.header("⚙️ Engine Status")
+
+    metrics = bridge.get_routing_metrics()
+
+    # Engine Status Cards
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        status_ms = (
+            "✅ Healthy" if metrics.get("master_sommelier_available") else "❌ Unhealthy"
+        )
+        st.markdown(
+            f"""
+        <div class="engine-card">
+            <h3>🍷 Master Sommelier</h3>
+            <p><strong>Status:</strong> {status_ms}</p>
+            <p><strong>Description:</strong> Lokale LLM Engine</p>
+            <p><strong>Best for:</strong> Privacy-sensitive tasks, Quick analysis</p>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+
+    with col2:
+        status_verdant = (
+            "✅ Healthy" if metrics.get("verdant_available") else "❌ Unavailable"
+        )
+        st.markdown(
+            f"""
+        <div class="engine-card">
+            <h3>🚀 Verdent AI</h3>
+            <p><strong>Status:</strong> {status_verdant}</p>
+            <p><strong>Description:</strong> Multi-Agent Swarm System</p>
+            <p><strong>Best for:</strong> Complex tasks, Parallel execution</p>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+
+    with col3:
+        st.markdown(
+            f"""
+        <div class="engine-card">
+            <h3>🔄 Hybrid Bridge</h3>
+            <p><strong>Status:</strong> ✅ Healthy</p>
+            <p><strong>Description:</strong> Intelligent Routing Layer</p>
+            <p><strong>Best for:</strong> Optimal engine selection</p>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+
+    # Routing Logic
+    st.subheader("🧠 Intelligent Routing Logic")
+
+    st.markdown(
+        """
+    ### 📋 Routing Decision Matrix
+
+    | Privacy Level | Complexity | Verdent Available | Selected Engine |
+    |---------------|-------------|-------------------|-----------------|
+    | High | Any | Yes/No | **Local** (Privacy-First) |
+    | Any | High | Yes | **Verdent** (Multi-Agent) |
+    | Low/Medium | Low | Yes/No | **Local** (Fast) |
+    | Medium | Medium | Yes | **Hybrid** (Balanced) |
+    | Any | Any | No | **Local** (Fallback) |
+
+    ### 🎯 Key Principles
+
+    1. **Privacy-First**: Sensitive Daten immer lokal
+    2. **Complexity-Based**: Hohe Komplexität → Multi-Agenten
+    3. **Performance-Optimized**: Einfache Tasks lokal (schneller)
+    4. **Graceful Fallback**: Ohne Verdent lokal weiterarbeiten
+    """
+    )
+
+
+if __name__ == "__main__":
+    main()

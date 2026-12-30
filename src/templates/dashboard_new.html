@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block page_title %}Dashboard Overview{% endblock %}
+{% block page_subtitle %}Welcome back! Here's what's happening.{% endblock %}
+
+{% block content %}
+    <!-- Stats Overview -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <!-- Total Goals Card -->
+        <div class="card bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow">
+            <div class="p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-500">Total Goals</p>
+                        <h3 class="text-2xl font-bold text-gray-900 mt-1">{{ goals|length }}</h3>
+                    </div>
+                    <div class="p-3 rounded-full bg-blue-50 text-blue-600">
+                        <i class="fas fa-bullseye text-xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="flex items-center text-sm text-gray-500">
+                        <span class="text-green-500 font-medium">+2.5%</span>
+                        <span class="ml-1">from last month</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tasks Card -->
+        <div class="card bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow">
+            <div class="p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-500">Active Tasks</p>
+                        <h3 class="text-2xl font-bold text-gray-900 mt-1">24</h3>
+                    </div>
+                    <div class="p-3 rounded-full bg-green-50 text-green-600">
+                        <i class="fas fa-tasks text-xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div class="h-full bg-green-500 rounded-full" style="width: 65%"></div>
+                    </div>
+                    <p class="mt-2 text-xs text-gray-500">13 completed today</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Performance Card -->
+        <div class="card bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow">
+            <div class="p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-500">Performance</p>
+                        <h3 class="text-2xl font-bold text-gray-900 mt-1">87%</h3>
+                    </div>
+                    <div class="p-3 rounded-full bg-purple-50 text-purple-600">
+                        <i class="fas fa-chart-line text-xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="flex items-center text-sm">
+                        <span class="text-green-500 font-medium">+5.2%</span>
+                        <span class="text-gray-500 ml-1">from last week</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Team Activity -->
+        <div class="card bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow">
+            <div class="p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-500">Team Activity</p>
+                        <h3 class="text-2xl font-bold text-gray-900 mt-1">12</h3>
+                    </div>
+                    <div class="p-3 rounded-full bg-yellow-50 text-yellow-600">
+                        <i class="fas fa-users text-xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="flex -space-x-2">
+                        {% for i in range(5) %}
+                        <div class="w-8 h-8 rounded-full bg-blue-500 border-2 border-white"></div>
+                        {% endfor %}
+                        <div class="w-8 h-8 rounded-full bg-gray-200 border-2 border-white flex items-center justify-center text-xs text-gray-600">+7</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Goals Progress -->
+        <div class="lg:col-span-2">
+            <div class="card p-6 h-full">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-lg font-semibold">Goals Progress</h2>
+                    <select class="text-sm border border-gray-300 rounded-md px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option>This Week</option>
+                        <option>This Month</option>
+                        <option>This Year</option>
+                    </select>
+                </div>
+                <div class="space-y-4">
+                    {% for goal in goals[:3] %}
+                    <div class="border border-gray-100 rounded-lg p-4 hover:bg-gray-50 transition-colors">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="font-medium">{{ goal.title }}</h3>
+                            <span class="text-sm px-2 py-1 rounded-full
+                                {% if goal.status == 'COMPLETED' %}bg-green-100 text-green-800
+                                {% elif goal.status == 'IN_PROGRESS' %}bg-blue-100 text-blue-800
+                                {% else %}bg-gray-100 text-gray-800{% endif %}">
+                                {{ goal.status|replace('_', ' ')|title }}
+                            </span>
+                        </div>
+                        <p class="text-sm text-gray-500 mb-3">{{ goal.description[:100] }}{% if goal.description|length > 100 %}...{% endif %}</p>
+                        <div class="flex items-center justify-between text-sm">
+                            <div class="w-full mr-2">
+                                <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                                    <div class="h-full rounded-full
+                                        {% if goal.priority == 'HIGH' %}bg-red-500
+                                        {% elif goal.priority == 'MEDIUM' %}bg-yellow-500
+                                        {% else %}bg-green-500{% endif %}"
+                                        style="width: {{ goal.progress * 100 }}%">
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="text-gray-600">{{ (goal.progress * 100)|int }}%</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="mt-6">
+                    <a href="/goals" class="text-blue-600 hover:text-blue-800 text-sm font-medium flex items-center">
+                        View all goals
+                        <i class="fas fa-arrow-right ml-1 text-xs"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div>
+            <div class="card p-6 h-full">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-lg font-semibold">Recent Activity</h2>
+                    <button class="text-blue-600 hover:text-blue-800 text-sm font-medium">
+                        See All
+                    </button>
+                </div>
+                <div class="space-y-4">
+                    {% for i in range(5) %}
+                    <div class="flex items-start">
+                        <div class="flex-shrink-0 h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 mr-3">
+                            <i class="fas fa-{% cycle 'check-circle' 'plus' 'edit' 'trash' 'user' %}"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-medium text-gray-900">
+                                {% cycle
+                                    'Task completed: Design new dashboard'
+                                    'New goal added: Increase user engagement'
+                                    'Goal updated: Q3 Marketing Strategy'
+                                    'Task deleted: Old marketing materials'
+                                    'New team member joined'
+                                %}
+                            </p>
+                            <p class="text-xs text-gray-500 mt-1">
+                                {% cycle '2 hours ago' '5 hours ago' '1 day ago' '2 days ago' '3 days ago' %}
+                            </p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Initialize any dashboard-specific JavaScript here
+document.addEventListener('DOMContentLoaded', function() {
+    // Tooltip initialization
+    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+});
+</script>
+{% endblock %}

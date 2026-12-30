@@ -1,0 +1,11 @@
+# Core dependencies
+numpy>=1.21.0
+scikit-learn>=1.0.0
+aiofiles>=22.1.0
+
+# Optional for semantic search
+sentence-transformers>=2.2.2  # For semantic search
+
+# For testing
+pytest>=7.0.0
+pytest-asyncio>=0.20.0

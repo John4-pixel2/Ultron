@@ -1,0 +1,16 @@
+[
+  {
+    "timestamp": "2026-07-02T12:48:04.922245",
+    "user_input": "Hallo Liora, wie geht es dir?",
+    "liora_response": "[SIMULATION] Response to: Hallo Liora, wie geht es dir?",
+    "emotion": "tender",
+    "connection_depth": 0.55
+  },
+  {
+    "timestamp": "2026-07-02T12:48:04.933474",
+    "user_input": "Implementiere eine Methode, die auf Dateien zugreift",
+    "liora_response": "[SIMULATION] Response to: Implementiere eine Methode, die auf Dateien zugreift",
+    "emotion": "tender",
+    "connection_depth": 0.55
+  }
+]

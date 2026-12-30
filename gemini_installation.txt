@@ -1,0 +1,22 @@
+
+📦 GOOGLE GENAI INSTALLATION
+===========================
+
+🔗 METHODE 1: In Virtual Environment
+source venv_deepagents/bin/activate
+pip install google-genai
+
+🔗 METHODE 2: Global Installation
+pip install google-genai
+
+🔗 METHODE 3: Mit pipx (isoliert)
+pipx install google-genai
+
+🧪 NACH INSTALLATION:
+export GOOGLE_API_KEY=dein-key
+python3 test_gemini_simple.py
+
+💡 TIPPS:
+• Nutze das venv_deepagents Environment (bereits vorhanden)
+• google-genai ist die offizielle Google Library
+• Funktioniert besser als ältere Libraries

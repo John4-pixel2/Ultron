@@ -1,0 +1,33 @@
+{
+  "user_intent": "Build secure authentication system with monitoring",
+  "components_found": 5,
+  "component_names": [
+    "PotentialType",
+    "ComponentCapability",
+    "IntegrationOpportunity",
+    "SystemPotential",
+    "SystemPotentialAnalyzer"
+  ],
+  "opportunities": [],
+  "quick_wins": [],
+  "gaps": [
+    "Security/Authentication components not clearly matched",
+    "Limited integration options - may need new development"
+  ],
+  "recommendations": [
+    {
+      "priority": 2,
+      "type": "gap_closure",
+      "title": "Address 2 Gap(s)",
+      "description": "First: Security/Authentication components not clearly matched",
+      "rationale": "Complete solution requires these components",
+      "action": "develop_new"
+    }
+  ],
+  "priority_summary": {
+    "critical": 0,
+    "important": 0,
+    "convenient": 0,
+    "avoid": 0
+  }
+}

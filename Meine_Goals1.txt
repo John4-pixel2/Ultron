@@ -1,0 +1,76 @@
+Projektvision und Nächste Schritte für PythonProject10 CLI-Tool
+
+**1. README-Strategie**
+
+*   **Ein zentrales `README.md` im Projekt-Root (`PythonProject10/README.md`)**:
+    *   Dient als Haupteinstiegspunkt.
+    *   **Inhalt**:
+        *   Projektübersicht und Ziele.
+        *   Setup-Anleitung (Python-Version, venv, Abhängigkeiten falls vorhanden).
+        *   Verwendung der CLI (`project_cli.py`): Beschreibung der Befehle (`check ai-data`, `update readme`, `experiment run`) mit Beispielen und Hinweis auf `--help`.
+        *   Workflow für Entwickler: Wie neue Features/Experimente hinzugefügt und deren Ergebnisse in die README integriert werden.
+        *   (Optional) Beitrag zum Projekt.
+*   **Modul-/Feature-spezifische READMEs**: Optional für detailliertere Infos, deren Zusammenfassungen ins Haupt-README integriert werden können.
+*   **KI-Nutzbarkeit**: Gut strukturiertes Markdown und unsere `<!-- BEGIN/END SECTION -->`-Marker sind vorteilhaft für KI-Analyse und -Modifikation.
+
+**2. User Experience & Lernaspekt**
+
+*   **Entwickler & Manager**:
+    *   CLI als "Environment" für Log-Analyse und Dokumentationsmanagement.
+    *   Strukturierter Workflow (Experiment -> Ergebnisse -> README-Update) für Nachvollziehbarkeit.
+*   **Endnutzer (Repo-Cloner)**:
+    *   Klares Haupt-`README.md` und selbsterklärende CLI-Hilfetexte.
+    *   **Lernaspekte**: CLI-Design, modulare Entwicklung, Workflow-Automatisierung, Logging, Unit-Testing, Python-Praxis.
+
+**3. Aktueller Workflow für CLI-Feature-Entwicklung**
+
+1.  Idee/Anforderung definieren.
+2.  Struktur des CLI-Befehls entwerfen.
+3.  (Optional) Kernlogik des Features entwickeln.
+4.  Unit-Tests für Kernlogik und Handler-Funktion schreiben.
+5.  Handler-Funktion und `argparse`-Struktur in `project_cli.py` implementieren.
+6.  Unit-Tests ausführen und Fehler beheben.
+7.  Manuelle Tests des CLI-Befehls durchführen.
+8.  Dokumentation (z.B. Haupt-README) aktualisieren.
+
+**4. Testing Framework: Nutzen und Handlungsempfehlungen**
+
+*   **Nutzen**: Code-Qualität, frühe Fehlerfindung, sicheres Refactoring, Dokumentation.
+*   **Handlungsempfehlungen für Entwickler**:
+    *   **Unit-Tests**: Für jede neue Kernfunktion und CLI-Handler-Funktion (`unittest`). Normalfälle, Grenzfälle, Fehlerfälle testen. Tests unabhängig halten (`setUp`/`tearDown`).
+    *   **CLI-Tests**: Manuelle Tests sind wichtig. Später ggf. `pytest` oder `subprocess` für automatisierte CLI-Tests.
+    *   **Test-Struktur**: Aktuell im Root, später ggf. separates `tests/`-Verzeichnis.
+
+**5. Guidelines für User (Repo clonen etc.) - Inhalt für Haupt-README.md**
+
+*   **Voraussetzungen**: Python 3.x (z.B. 3.10+).
+*   **Setup**: `git clone`, `cd PythonProject10`, `python -m venv .venv`, `source .venv/bin/activate` (oder Windows-Äquivalent), (ggf. `pip install -r requirements.txt`).
+*   **CLI-Nutzung**: `python project_cli.py --help`, Beispiele für jeden Befehl.
+*   **Tests ausführen**: `python test_log_parser.py`, `python test_readme_updater.py` (oder später `pytest`).
+
+**6. Gleichzeitiger Zugriff**
+
+*   **CLI-Tool**: Einzelbenutzeranwendung.
+*   **Banking-System-Teil**: Aktuelle JSON-"Datenbank" nicht für nebenläufigen Zugriff. Für Lernzwecke okay.
+
+**7. Nächster konkreter Schritt: Implementierung `project_cli.py experiment run`**
+
+*   **Ziel**: Den `currency_converter` über die CLI ausführen und dessen Ergebnisse automatisch in die Haupt-README integrieren.
+*   **Befehlsstruktur (Vorschlag)**: `project_cli.py experiment run --name <experiment_name> [--readme <pfad_zur_readme>] [--section <readme_section_name>]`
+    *   `--name`: z.B. `currency_converter` (erforderlich).
+    *   `--readme`: Default `README.md` im Projekt-Root.
+    *   `--section`: Default `EXPERIMENTE`.
+*   **Implementierungsschritte**:
+    1.  `argparse`-Struktur in `project_cli.py` um `experiment` und `run` erweitern.
+    2.  Neue Handler-Funktion `handle_experiment_run_command(args)` erstellen.
+    3.  In `handle_experiment_run_command`:
+        *   Basierend auf `args.name` das entsprechende Experiment-Modul dynamisch importieren (z.B. `src.features.currency_converter`).
+        *   Die `run_experiment()`-Funktion des Moduls aufrufen.
+        *   Pfad zur Ergebnisdatei des Experiments ermitteln (z.B. `src/features/currency_experiment_results.md`).
+        *   Intern `update_markdown_section()` aufrufen, um die Haupt-README (`args.readme`) im Abschnitt `args.section` mit der Ergebnisdatei zu aktualisieren.
+    4.  Eine `PythonProject10/README.md` mit dem Abschnittsmarker `<!-- BEGIN EXPERIMENTE --> ... <!-- END EXPERIMENTE -->` erstellen.
+    5.  Unit-Tests für `handle_experiment_run_command` schreiben (Mocken der Experiment-Ausführung und des `update_markdown_section`-Aufrufs).
+
+**8. Fehlende Datei `action_plan_cli_development.txt`**
+
+*   Diese Datei ist im aktuellen Kontext nicht bekannt. Der oben skizzierte Workflow und der nächste Schritt dienen als aktueller Aktionsplan.

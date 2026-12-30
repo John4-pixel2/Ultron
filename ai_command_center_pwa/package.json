@@ -1,0 +1,22 @@
+{
+  "name": "ai-command-center-pwa",
+  "version": "1.0.0",
+  "description": "AI Command Center Progressive Web App",
+  "main": "index.html",
+  "scripts": {
+    "start": "python -m http.server 8080",
+    "build": "echo 'Building for production...'",
+    "serve": "python -m http.server 8080",
+    "dev": "python -m http.server 8080"
+  },
+  "keywords": [
+    "pwa",
+    "ai",
+    "command-center",
+    "progressive-web-app"
+  ],
+  "author": "AI Development Team",
+  "license": "MIT",
+  "devDependencies": {},
+  "dependencies": {}
+}

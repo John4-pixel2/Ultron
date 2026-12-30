@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics Dashboard{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex justify-between items-center">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">Analytics Dashboard</h1>
+            <p class="text-gray-600">User interactions and feedback analysis</p>
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <!-- Total Sessions -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-500">Total Sessions</p>
+                    <h3 id="total-sessions" class="text-2xl font-bold text-gray-900">0</h3>
+                </div>
+                <div class="p-3 rounded-full bg-blue-100 text-blue-600">
+                    <i class="fas fa-users text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Sessions -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-500">Active Now</p>
+                    <h3 id="active-sessions" class="text-2xl font-bold text-gray-900">0</h3>
+                </div>
+                <div class="p-3 rounded-full bg-green-100 text-green-600">
+                    <i class="fas fa-user-clock text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Average Rating -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-500">Avg. Rating</p>
+                    <div class="flex items-center">
+                        <h3 id="average-rating" class="text-2xl font-bold text-gray-900 mr-2">0.0</h3>
+                        <div class="text-yellow-400 flex">
+                            <i class="fas fa-star"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-3 rounded-full bg-yellow-100 text-yellow-600">
+                    <i class="fas fa-star text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Total Feedback -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-500">Total Feedback</p>
+                    <h3 id="total-feedback" class="text-2xl font-bold text-gray-900">0</h3>
+                </div>
+                <div class="p-3 rounded-full bg-purple-100 text-purple-600">
+                    <i class="fas fa-comment-alt text-xl"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Page Views -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="text-lg font-medium text-gray-900 mb-4">Page Views</h3>
+            <div class="h-64">
+                <canvas id="pageViewsChart"></canvas>
+            </div>
+        </div>
+
+        <!-- User Ratings -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="text-lg font-medium text-gray-900 mb-4">User Ratings</h3>
+            <div class="h-64">
+                <canvas id="ratingsChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Feedback -->
+    <div class="bg-white rounded-lg shadow overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-lg font-medium text-gray-900">Recent Feedback</h3>
+        </div>
+        <div class="divide-y divide-gray-200">
+            <div id="recent-feedback" class="divide-y divide-gray-200">
+                <div class="p-6 text-center text-gray-500">
+                    <p>Loading feedback...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- Analytics Script -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Load analytics data
+    async function loadAnalytics() {
+        try {
+            const response = await fetch('/api/analytics/summary');
+            const data = await response.json();
+
+            // Update summary cards
+            document.getElementById('total-sessions').textContent = data.total_sessions;
+            document.getElementById('active-sessions').textContent = data.active_sessions;
+            document.getElementById('average-rating').textContent = data.average_rating.toFixed(1);
+            document.getElementById('total-feedback').textContent = data.total_feedback;
+
+            // Update star rating display
+            updateStarRating(data.average_rating);
+
+            // Load recent feedback
+            await loadRecentFeedback();
+
+            // Initialize charts
+            initializeCharts();
+
+        } catch (error) {
+            console.error('Error loading analytics:', error);
+        }
+    }
+
+    // Update star rating display
+    function updateStarRating(rating) {
+        const starsContainer = document.querySelector('#average-rating + .flex');
+        if (!starsContainer) return;
+
+        starsContainer.innerHTML = '';
+        const fullStars = Math.floor(rating);
+        const hasHalfStar = rating % 1 >= 0.5;
+
+        // Add full stars
+        for (let i = 0; i < fullStars; i++) {
+            starsContainer.innerHTML += '<i class="fas fa-star"></i>';
+        }
+
+        // Add half star if needed
+        if (hasHalfStar) {
+            starsContainer.innerHTML += '<i class="fas fa-star-half-alt"></i>';
+        }
+
+        // Add empty stars
+        const emptyStars = 5 - Math.ceil(rating);
+        for (let i = 0; i < emptyStars; i++) {
+            starsContainer.innerHTML += '<i class="far fa-star"></i>';
+        }
+    }
+
+    // Load recent feedback
+    async function loadRecentFeedback() {
+        try {
+            const response = await fetch('/api/feedback/recent');
+            const feedback = await response.json();
+
+            const container = document.getElementById('recent-feedback');
+            if (!container) return;
+
+            if (feedback.length === 0) {
+                container.innerHTML = `
+                    <div class="p-6 text-center text-gray-500">
+                        <p>No feedback yet. Be the first to leave feedback!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = feedback.map(item => `
+                <div class="p-6">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <div class="flex items-center mb-1">
+                                ${Array(5).fill(0).map((_, i) => `
+                                    <i class="${i < (item.rating || 0) ? 'fas' : 'far'} fa-star text-yellow-400"></i>
+                                `).join('')}
+                                <span class="ml-2 text-sm text-gray-500">${new Date(item.timestamp).toLocaleString()}</span>
+                            </div>
+                            <p class="text-gray-700">${item.feedback || 'No comment provided'}</p>
+                            <div class="mt-2 text-sm text-gray-500">
+                                <span class="inline-block bg-gray-100 rounded-full px-3 py-1 text-xs font-semibold text-gray-700 mr-2">
+                                    ${item.page || 'Unknown page'}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+        } catch (error) {
+            console.error('Error loading recent feedback:', error);
+        }
+    }
+
+    // Initialize charts
+    function initializeCharts() {
+        // Page views chart
+        const pageViewsCtx = document.getElementById('pageViewsChart').getContext('2d');
+        new Chart(pageViewsCtx, {
+            type: 'line',
+            data: {
+                labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                datasets: [{
+                    label: 'Page Views',
+                    data: [65, 59, 80, 81, 56, 55],
+                    fill: false,
+                    borderColor: 'rgb(75, 192, 192)',
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                }
+            }
+        });
+
+        // Ratings chart
+        const ratingsCtx = document.getElementById('ratingsChart').getContext('2d');
+        new Chart(ratingsCtx, {
+            type: 'bar',
+            data: {
+                labels: ['1 Star', '2 Stars', '3 Stars', '4 Stars', '5 Stars'],
+                datasets: [{
+                    label: 'Ratings',
+                    data: [5, 10, 15, 20, 50],
+                    backgroundColor: [
+                        'rgba(255, 99, 132, 0.5)',
+                        'rgba(255, 159, 64, 0.5)',
+                        'rgba(255, 205, 86, 0.5)',
+                        'rgba(75, 192, 192, 0.5)',
+                        'rgba(54, 162, 235, 0.5)'
+                    ],
+                    borderColor: [
+                        'rgb(255, 99, 132)',
+                        'rgb(255, 159, 64)',
+                        'rgb(255, 205, 86)',
+                        'rgb(75, 192, 192)',
+                        'rgb(54, 162, 235)'
+                    ],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    // Load initial data
+    loadAnalytics();
+
+    // Refresh data every 30 seconds
+    setInterval(loadAnalytics, 30000);
+});
+</script>
+{% endblock %}

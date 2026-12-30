@@ -1,0 +1,1 @@
+architect_suggestion = dev_ai.client.query(system_prompt = system_prompt, user_prompt = user_prompt, temperature = 0.4)

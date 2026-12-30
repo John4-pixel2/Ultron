@@ -1,0 +1,1 @@
+"""Masterschool Automation Package."""

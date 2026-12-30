@@ -1,0 +1,83 @@
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0  # Updated to latest version
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: debug-statements
+      - id: check-docstring-first
+
+  - repo: https://github.com/psf/black
+    rev: 24.1.0  # Updated to latest version
+    hooks:
+      - id: black
+        language_version: python3.12  # Changed to 3.12
+        args: [--line-length=88]
+
+  - repo: https://github.com/pycqa/isort
+    rev: 5.13.2  # Updated to latest version
+    hooks:
+      - id: isort
+        args: [--profile=black, --line-length=88]
+
+  - repo: https://github.com/pycqa/flake8
+    rev: 7.0.0  # Updated to latest version
+    hooks:
+      - id: flake8
+        args: [--max-line-length=88, --extend-ignore=E203,W503]
+
+  - repo: https://github.com/pycqa/pylint
+    rev: v3.0.3  # Updated to latest version
+    hooks:
+      - id: pylint
+        args: [--score=y, --fail-under=8.5]
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.8.0  # Updated to latest version
+    hooks:
+      - id: mypy
+        additional_dependencies: [types-requests]
+        args: [--python-version=3.12]  # Explicitly set Python version
+
+  - repo: https://github.com/pycqa/bandit
+    rev: 1.7.7  # Updated to latest version
+    hooks:
+      - id: bandit
+        args: [-r, ., -f, json, -o, bandit-report.json]
+
+  - repo: local
+    hooks:
+      - id: syntax-lint
+        name: Syntax Lint (ast.parse all files)
+        entry: .venv/bin/python scripts/syntax_lint.py
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: schema-contract
+        name: Schema Contract Drift Check (warns, never blocks)
+        entry: python3 scripts/check_schema_contract.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true
+        # Drift is a DB-state issue, not a commit-content issue — warn only.
+        # To enforce in CI: run `python3 scripts/check_schema_contract.py --ci`
+
+      - id: no-env-secrets
+        name: Block .env files with secrets from being committed
+        entry: python3 -c "import sys,subprocess; files=subprocess.check_output(['git','diff','--cached','--name-only','--diff-filter=ACM']).decode().split(); bad=[f for f in files if f.startswith('.env') and f not in ('.env.example','.env.template')]; print('BLOCKED .env files:',bad) if bad else None; sys.exit(1 if bad else 0)"
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: session-goals-sync
+        name: Sync SESSION_LOG*.md → goals.json (Sommelier awareness)
+        entry: python3 -c "import subprocess,sys; files=subprocess.check_output(['git','diff','--cached','--name-only','--diff-filter=ACM']).decode().split(); logs=[f for f in files if f.startswith('SESSION_LOG_') and f.endswith('.md')]; sys.exit(0 if not logs else subprocess.call(['python3','-m','src.ai.session_log_importer']))"
+        language: system
+        pass_filenames: false
+        always_run: true

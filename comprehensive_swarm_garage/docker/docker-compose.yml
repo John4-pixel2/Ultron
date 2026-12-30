@@ -1,0 +1,135 @@
+networks:
+  backend:
+    driver: bridge
+  frontend:
+    driver: bridge
+services:
+  agent_orchestrator:
+    build: ./agents/orchestrator
+    depends_on:
+    - redis
+    - postgres
+    - business_engine
+    environment:
+      DATABASE_URL: postgresql://swarm_user:swarm_password@postgres:5432/swarm_system
+      REDIS_URL: redis://redis:6379
+    networks:
+    - backend
+    ports:
+    - 8003:8003
+    restart: unless-stopped
+    volumes:
+    - ./agents/config:/app/config
+  ai_processor:
+    build: ./layers/ai_processing
+    depends_on:
+    - redis
+    environment:
+      MODEL_PATH: /app/models
+      REDIS_URL: redis://redis:6379
+    networks:
+    - backend
+    ports:
+    - 8002:8002
+    restart: unless-stopped
+    volumes:
+    - ./models:/app/models
+  api_gateway:
+    build: ./layers/api
+    depends_on:
+    - redis
+    - postgres
+    environment:
+      DATABASE_URL: postgresql://swarm_user:swarm_password@postgres:5432/swarm_system
+      REDIS_URL: redis://redis:6379
+    networks:
+    - backend
+    ports:
+    - 8000:8000
+    restart: unless-stopped
+    volumes:
+    - ./logs:/app/logs
+  business_engine:
+    build: ./layers/business_logic
+    depends_on:
+    - api_gateway
+    - postgres
+    environment:
+      API_GATEWAY_URL: http://api_gateway:8000
+      DATABASE_URL: postgresql://swarm_user:swarm_password@postgres:5432/swarm_system
+    networks:
+    - backend
+    ports:
+    - 8001:8001
+    restart: unless-stopped
+  frontend:
+    build: ./layers/presentation
+    depends_on:
+    - api_gateway
+    environment:
+      API_URL: http://api_gateway:8000
+    networks:
+    - frontend
+    ports:
+    - 3000:3000
+    restart: unless-stopped
+  grafana:
+    depends_on:
+    - prometheus
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    image: grafana/grafana
+    networks:
+    - backend
+    ports:
+    - 3001:3000
+    restart: unless-stopped
+  nginx:
+    depends_on:
+    - api_gateway
+    image: nginx:alpine
+    networks:
+    - frontend
+    - backend
+    ports:
+    - 80:80
+    - 443:443
+    restart: unless-stopped
+    volumes:
+    - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+  postgres:
+    environment:
+      POSTGRES_DB: swarm_system
+      POSTGRES_PASSWORD: swarm_password
+      POSTGRES_USER: swarm_user
+    image: postgres:15
+    networks:
+    - backend
+    ports:
+    - 5432:5432
+    restart: unless-stopped
+    volumes:
+    - postgres_data:/var/lib/postgresql/data
+  prometheus:
+    image: prom/prometheus
+    networks:
+    - backend
+    ports:
+    - 9090:9090
+    restart: unless-stopped
+    volumes:
+    - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+  redis:
+    image: redis:alpine
+    networks:
+    - backend
+    ports:
+    - 6379:6379
+    restart: unless-stopped
+    volumes:
+    - redis_data:/data
+version: '3.8'
+volumes:
+  models: {}
+  postgres_data: {}
+  redis_data: {}

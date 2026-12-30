@@ -1,0 +1,137 @@
+{
+  "skills": {
+    "telegram_bot_deployment": {
+      "name": "Telegram Bot Deployment",
+      "category": "deployment",
+      "level": "competent",
+      "description": "Deploy Telegram bot with proper virtual environment",
+      "applicable_agents": [
+        "Sommelier"
+      ],
+      "tested": true,
+      "last_tested": "2026-03-22T15:30:00Z",
+      "confidence": 0.5
+    },
+    "swarm_orchestration": {
+      "name": "Swarm Orchestration",
+      "category": "integration",
+      "level": "competent",
+      "description": "Multi-stage AI task execution with R\u2192P\u2192E\u2192V flow",
+      "applicable_agents": [
+        "Sommelier",
+        "Architect",
+        "Analyst"
+      ],
+      "tested": true,
+      "last_tested": "2026-03-22T15:30:00Z",
+      "confidence": 0.5
+    },
+    "code_architecture": {
+      "name": "Code Architecture & Design",
+      "category": "integration",
+      "level": "practicing",
+      "description": "Technical solution design and API research",
+      "applicable_agents": [
+        "Architect"
+      ],
+      "tested": false,
+      "last_tested": null,
+      "confidence": 0.5
+    },
+    "creative_writing": {
+      "name": "Creative Writing & Communication",
+      "category": "automation",
+      "level": "practicing",
+      "description": "Email, documentation, and content creation",
+      "applicable_agents": [
+        "John"
+      ],
+      "tested": false,
+      "last_tested": null,
+      "confidence": 0.5
+    },
+    "research_analysis": {
+      "name": "Research & Data Analysis",
+      "category": "testing",
+      "level": "practicing",
+      "description": "Gather and analyze external information",
+      "applicable_agents": [
+        "Analyst"
+      ],
+      "tested": false,
+      "last_tested": null,
+      "confidence": 0.5
+    },
+    "ci_workflow_optimization": {
+      "name": "CI/CD Workflow Optimization",
+      "category": "devops",
+      "level": "practicing",
+      "description": "Analyze and optimize GitHub Actions workflows for memory, speed, and best practices",
+      "applicable_agents": [
+        "Architect",
+        "Sommelier"
+      ],
+      "tested": false,
+      "last_tested": null,
+      "confidence": 0.5
+    },
+    "code_audit": {
+      "name": "Code Quality & Security Audit",
+      "category": "quality",
+      "level": "practicing",
+      "description": "Static code analysis, quality violations, security issues, type checking, and improvement suggestions",
+      "applicable_agents": [
+        "Auditor",
+        "Sommelier"
+      ],
+      "tested": false,
+      "last_tested": null,
+      "confidence": 0.5
+    },
+    "test_skill": {
+      "level": "mastered",
+      "confidence": 0.92,
+      "last_updated": "2026-03-28T13:18:56.365672",
+      "learning_session": "test_session_001"
+    }
+  },
+  "agent_validations": {
+    "Sommelier": {
+      "required_skills": [
+        "telegram_bot_deployment",
+        "swarm_orchestration"
+      ],
+      "status": "validated",
+      "validated_at": "2026-03-22T15:30:00Z"
+    },
+    "Architect": {
+      "required_skills": [
+        "code_architecture",
+        "ci_workflow_optimization"
+      ],
+      "status": "pending_validation",
+      "validated_at": null
+    },
+    "John": {
+      "required_skills": [
+        "creative_writing"
+      ],
+      "status": "pending_validation",
+      "validated_at": null
+    },
+    "Analyst": {
+      "required_skills": [
+        "research_analysis"
+      ],
+      "status": "pending_validation",
+      "validated_at": null
+    },
+    "Auditor": {
+      "required_skills": [
+        "code_audit"
+      ],
+      "status": "pending_validation",
+      "validated_at": null
+    }
+  }
+}

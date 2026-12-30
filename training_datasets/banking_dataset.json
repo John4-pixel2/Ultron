@@ -1,0 +1,23 @@
+{
+  "name": "Banking & Finance Dataset",
+  "description": "Trainingsdaten für Banking Apps und Finanzanalyse",
+  "examples": [
+    {
+      "input": "Wie implementiere ich sichere Bank-Authentifizierung?",
+      "output": "🔐 **Sichere Banking Auth:**\\n\\n**Architecture:**\\n• JWT mit Role-Based Access\\n• Multi-Factor Authentication\\n• Row-Level Security (RLS)\\n• Session Management\\n\\n**Security Layers:**\\n• Frontend: Secure Tokens\\n• Backend: Rate Limiting\\n• Database: Encrypted Data\\n• API: HTTPS Only",
+      "category": "security_implementation"
+    },
+    {
+      "input": "Entwirf eine Transaktions-Processing Pipeline",
+      "output": "💳 **Transaction Pipeline:**\\n\\n**Stages:**\\n1. Input Validation\\n2. Risk Assessment\\n3. Balance Check\\n4. Transaction Processing\\n5. Audit Logging\\n6. Notification\\n\\n**Technologies:**\\n• Queue System (Redis/RabbitMQ)\\n• Database Transactions\\n• Real-time Monitoring\\n• Error Handling",
+      "category": "transaction_processing"
+    }
+  ],
+  "total_examples": 40,
+  "categories": [
+    "security_implementation",
+    "transaction_processing",
+    "risk_analysis",
+    "compliance"
+  ]
+}

@@ -1,0 +1,7 @@
+<!-- Renders a single AI chat message with the expert indicator -->
+<div class="text-left my-2 w-full" data-user-prompt="{{ user_prompt_for_plan }}">
+    <div class="text-xs text-gray-500 font-semibold mb-1 ml-2">[ {{ expert_name }} ]</div>
+    <div class="ai-message-content bg-white text-gray-800 p-4 rounded-lg inline-block max-w-2xl shadow-sm">
+        {{ message|safe }}
+    </div>
+</div>

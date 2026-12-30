@@ -1,0 +1,137 @@
+# Supabase Schema Registry — Single Source of Truth
+# Expected tables, their owners, and RLS requirements.
+# Used by scripts/check_schema_contract.py to detect schema drift.
+
+project: ffzmgcajavqkmhizgqzq
+checked_at: "2026-12-13"
+
+# Tables the codebase EXPECTS to exist (verified against live DB)
+tables:
+  # --- Verified live (2026-12-13) ---
+  - name: accounts
+    owner: banking
+    rls_required: true
+    status: verified
+  - name: agent_activities
+    owner: swarm
+    rls_required: true
+    status: verified
+  - name: agent_performance
+    owner: swarm
+    rls_required: true
+    status: verified
+    rls_policy_in_repo: false  # GAP
+  - name: agents
+    owner: swarm
+    rls_required: true
+    status: verified
+    rls_policy_in_repo: false  # GAP
+  - name: analytics_events
+    owner: core
+    rls_required: true
+    status: verified
+  - name: audit_trails
+    owner: security
+    rls_required: true
+    status: verified
+    rls_policy_in_repo: false  # GAP
+  - name: domain_facts
+    owner: knowledge
+    rls_required: true
+    status: verified
+    rls_policy_in_repo: false  # GAP
+  - name: external_knowledge
+    owner: knowledge
+    rls_required: true
+    status: verified
+    rls_policy_in_repo: false  # GAP
+  - name: feedback
+    owner: core
+    rls_required: true
+    status: verified
+  - name: health_check
+    owner: ops
+    rls_required: true
+    status: verified
+  - name: interactions
+    owner: swarm
+    rls_required: true
+    status: verified
+    rls_policy_in_repo: false  # GAP
+  - name: knowledge_base
+    owner: knowledge
+    rls_required: true
+    status: verified
+    rls_policy_in_repo: false  # GAP
+  - name: knowledge_relationships
+    owner: knowledge
+    rls_required: true
+    status: verified
+    rls_policy_in_repo: false  # GAP
+  - name: knowledge_versions
+    owner: knowledge
+    rls_required: true
+    status: verified
+    rls_policy_in_repo: false  # GAP
+  - name: project_context
+    owner: core
+    rls_required: true
+    status: verified
+    rls_policy_in_repo: false  # GAP
+  - name: projects
+    owner: core
+    rls_required: true
+    status: verified
+    rls_policy_in_repo: false  # GAP
+  - name: sessions
+    owner: core
+    rls_required: true
+    status: verified
+  - name: supervisor_logs
+    owner: ops
+    rls_required: true
+    status: verified
+  - name: users
+    owner: auth
+    rls_required: true
+    status: verified
+    rls_policy_in_repo: false  # GAP
+
+  # --- Documented in AGENTS.md but MISSING in live DB (drift!) ---
+  - name: cognitive_insights
+    owner: swarm
+    rls_required: true
+    status: missing
+    used_by: swarm/agents/supabase_cognitive_integration.py
+  - name: problem_patterns
+    owner: swarm
+    rls_required: true
+    status: missing
+    used_by: swarm/agents/supabase_cognitive_integration.py
+  - name: solution_strategies
+    owner: swarm
+    rls_required: true
+    status: missing
+    used_by: swarm/agents/supabase_cognitive_integration.py
+  - name: agent_learning
+    owner: swarm
+    rls_required: true
+    status: missing
+    used_by: swarm/agents/supabase_cognitive_integration.py
+  - name: code_embeddings
+    owner: rag
+    rls_required: true
+    status: missing
+    used_by: src/rag/supabase_code_rag.py
+    note: policy exists in rag_schema_hardened.sql but table not created
+  - name: ai_components
+    owner: database
+    rls_required: true
+    status: missing
+    used_by: src/core/database_agent.py
+
+# RPCs exposed
+rpcs:
+  - name: get_avg_rating
+  - name: search_domain_facts
+  - name: search_knowledge_unified

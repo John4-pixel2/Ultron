@@ -1,0 +1,22 @@
+{
+  "session_id": "20260424_192757",
+  "timestamp": "2026-04-24T19:28:11.158787",
+  "goal_optimization": {
+    "goal_name": "alle_kurse_abschliessen",
+    "current_progress": 16.666666666666664,
+    "target_progress": 100.0,
+    "success_probability": 0.16666666666666663,
+    "optimization_steps": [],
+    "last_updated": "2026-04-24T19:28:10.526308"
+  },
+  "goal_states": {
+    "login_completed": true,
+    "courses_discovered": false,
+    "course_selected": false,
+    "lessons_accessed": false,
+    "quiz_completed": false,
+    "progress_tracked": false
+  },
+  "terminal_interactions": [],
+  "recognition_patterns": {}
+}

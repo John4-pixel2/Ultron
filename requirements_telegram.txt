@@ -1,0 +1,5 @@
+# Telegram Bot Dependencies for Master Sommelier
+python-telegram-bot==20.3
+python-dotenv==1.0.0
+schedule==1.2.0
+telegram==0.0.1

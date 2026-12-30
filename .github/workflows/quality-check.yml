@@ -1,0 +1,96 @@
+name: Code Quality Check
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  quality-check:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pylint black isort flake8 mypy bandit coverage pytest
+        pip install -r requirements.txt
+
+    - name: Run Black
+      run: black --check --diff .
+
+    - name: Run isort
+      run: isort --check-only --diff .
+
+    - name: Run Flake8
+      run: flake8 .
+
+    - name: Run Pylint
+      run: |
+        pylint --output-format=text --score=y . > pylint-report.txt
+        echo "PYLINT_SCORE=$(grep 'Your code has been rated at' pylint-report.txt | awk '{print $7}' | cut -d'/' -f1)" >> $GITHUB_ENV
+
+    - name: Check Pylint Score
+      run: |
+        if (( $(echo "$PYLINT_SCORE < 8.5" | bc -l) )); then
+          echo "❌ Pylint score $PYLINT_SCORE is below threshold 8.5"
+          exit 1
+        else
+          echo "✅ Pylint score $PYLINT_SCORE meets threshold"
+        fi
+
+    - name: Run MyPy
+      run: mypy . --ignore-missing-imports
+
+    - name: Run Bandit Security Check
+      run: bandit -r . -f json -o bandit-report.json
+
+    - name: Run Tests with Coverage
+      run: |
+        coverage run -m pytest
+        coverage report --fail-under=80
+        coverage xml
+
+    - name: Upload Coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./coverage.xml
+
+    - name: Comment PR with Quality Report
+      if: github.event_name == 'pull_request'
+      uses: actions/github-script@v6
+      with:
+        script: |
+          const fs = require('fs');
+          const pylintReport = fs.readFileSync('pylint-report.txt', 'utf8');
+          const score = process.env.PYLINT_SCORE;
+
+          const comment = `
+          ## 📊 Code Quality Report
+
+          **Pylint Score:** ${score}/10.0
+
+          <details>
+          <summary>📋 Detailed Pylint Report</summary>
+
+          \`\`\`
+          ${pylintReport}
+          \`\`\`
+
+          </details>
+          `;
+
+          github.rest.issues.createComment({
+            issue_number: context.issue.number,
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            body: comment
+          });

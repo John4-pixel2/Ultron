@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Dashboard Monitor</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .dashboard { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .card { border: 1px solid #ddd; padding: 15px; border-radius: 5px; }
+        .metrics { grid-column: span 2; }
+        canvas { max-width: 100%; }
+    </style>
+</head>
+<body>
+    <h1>AI Dashboard Monitor</h1>
+    <div class="dashboard">
+        <div class="card">
+            <h2>System Health</h2>
+            <div id="health-status">Checking...</div>
+        </div>
+        <div class="card">
+            <h2>Request Metrics</h2>
+            <div id="request-count">0</div>
+            <div>Average Response Time: <span id="avg-response">0</span>ms</div>
+        </div>
+        <div class="card metrics">
+            <h2>Response Times</h2>
+            <canvas id="responseChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('responseChart').getContext('2d');
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Response Time (ms)',
+                    data: [],
+                    borderColor: 'rgb(75, 192, 192)',
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+
+        function updateMetrics() {
+            // Update health status
+            fetch('/health')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('health-status').textContent =
+                        `Status: ${data.status} - ${data.message}`;
+                });
+
+            // Update metrics
+            fetch('/metrics')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        const metrics = data.metrics;
+                        document.getElementById('request-count').textContent =
+                            `Total Requests: ${metrics.request_count}`;
+                        document.getElementById('avg-response').textContent =
+                            metrics.avg_response_time.toFixed(2);
+
+                        // Update chart
+                        if (chart.data.labels.length > 50) {
+                            chart.data.labels.shift();
+                            chart.data.datasets[0].data.shift();
+                        }
+                        const now = new Date().toLocaleTimeString();
+                        chart.data.labels.push(now);
+                        chart.data.datasets[0].data.push(metrics.avg_response_time);
+                        chart.update();
+                    }
+                });
+        }
+
+        // Update every 2 seconds
+        updateMetrics();
+        setInterval(updateMetrics, 2000);
+    </script>
+</body>
+</html>

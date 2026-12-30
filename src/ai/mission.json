@@ -1,0 +1,4 @@
+{
+  "objective": "Analyze the current project state based on the `project_status.json` file. Provide a summary of the Pylint score, identify the file with the most issues, and suggest one concrete refactoring action.",
+  "target_file": "project_status.json"
+}

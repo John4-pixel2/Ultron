@@ -1,0 +1,14 @@
+#-------------------------------------------------------------------------------#
+#               Qodana analysis is configured by qodana.yaml file               #
+#             https://www.jetbrains.com/help/qodana/qodana-yaml.html            #
+#-------------------------------------------------------------------------------#
+version: "1.0" # Behält die Version bei
+#Specify inspection profile for code analysis
+profile:
+  name: qodana.recommended # 'recommended' ist umfassender und besser für Qualitätssicherung
+
+#Specify Qodana linter for analysis (Applied in CI/CD pipeline)
+linter: jetbrains/qodana-python:2023.2 # Spezifischer Python-Linter
+# Der 'exclude'-Block wurde entfernt. Qodana wird nun Ihren 'src'-Ordner analysieren,
+# was für das Finden von Fehlern und Stilproblemen in Ihrer Hauptanwendung entscheidend ist.
+# Sie können bei Bedarf spezifische Ausschlüsse für Drittanbieterbibliotheken wieder hinzufügen.

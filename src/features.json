@@ -1,0 +1,28 @@
+{
+    "grok_persona_prompts": {
+        "enabled": false,
+        "integrated": false,
+        "path": "/Users/johannesschreiber/PycharmProjects/PythonProject10/src/experiments/grok_persona_prompts.py"
+    },
+    "login_variant_v1": {
+        "enabled": false,
+        "integrated": false,
+        "path": "/Users/johannesschreiber/PycharmProjects/PythonProject10/src/experiments/login_variant_v1.py"
+    },
+    "mvp_menu_v1": {
+        "enabled": false,
+        "integrated": false,
+        "path": "/Users/johannesschreiber/PycharmProjects/PythonProject10/src/experiments/mvp_menu_v1.py"
+    },
+    "mvp_menu_v2": {
+        "enabled": false,
+        "integrated": false,
+        "path": "/Users/johannesschreiber/PycharmProjects/PythonProject10/src/experiments/mvp_menu_v2.py"
+    },
+    "sample_experiment": {
+        "description": "Neu entdecktes Experiment.",
+        "enabled": false,
+        "integrated": false,
+        "path": "experiments/sample_experiment.py"
+    }
+}
