@@ -55,6 +55,26 @@
     ]
   },
   {
+    "id": "rls_domain_facts",
+    "question": "Wie ist der RLS-Stand bei domain_facts, welche Policies fehlen, was ist mit dem RPC search_domain_facts und Schema-Drift?",
+    "expected_topics": ["auth_supabase"],
+    "must_include": [
+      "RLS-Stand 2026-12-30",
+      "search_domain_facts",
+      "created_by",
+      "enable_rls_",
+      "Schema-Drift",
+      "Staging",
+      "0 pending"
+    ],
+    "live": true,
+    "live_groups": [
+      ["search_domain_facts"],
+      ["anon"],
+      ["rls", "row level"]
+    ]
+  },
+  {
     "id": "llm_language",
     "question": "Wie funktioniert der LLM-Fallback bei 429, Cooldown, Ollama und TTS/STT?",
     "expected_topics": ["llm_language"],
