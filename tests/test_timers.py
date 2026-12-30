@@ -252,6 +252,16 @@ class OutputFilterTests(unittest.TestCase):
             "Antwort",
         )
         self.assertEqual(llm_client.sanitize_llm_content("Normaler Text."), "Normaler Text.")
+        fake = ("Please wait... (simulating a long, complex calculation) … Processing…\n\n"
+                "Okay, I’m online. Tell me what you need.")
+        self.assertEqual(
+            llm_client.sanitize_llm_content(fake),
+            "Okay, I’m online. Tell me what you need.",
+        )
+        self.assertEqual(
+            llm_client.sanitize_llm_content("Bitte warte kurz, ich prüfe die Datei."),
+            "Bitte warte kurz, ich prüfe die Datei.",
+        )
 
     def test_project_question_hint_does_not_hijack_timer_tests(self):
         self.assertFalse(

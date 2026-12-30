@@ -16,7 +16,7 @@ if str(OPERATOR_DIR) not in sys.path:
 
 import main  # noqa: E402
 from core import llm_client  # noqa: E402
-from core.stt import WhisperSTT  # noqa: E402
+from core.stt import WhisperSTT, normalize_transcript  # noqa: E402
 
 
 class _FakeResponse:
@@ -117,6 +117,19 @@ class PerformanceTests(unittest.TestCase):
         stt._model.transcribe.return_value = ([mock.Mock(text="hallo")], None)
         self.assertEqual(stt.transcribe(np.zeros(16, dtype=np.float32)), "hallo")
         self.assertFalse(stt._model.transcribe.call_args.kwargs["vad_filter"])
+        self.assertIn("Ultron", stt._model.transcribe.call_args.kwargs["initial_prompt"])
+
+    def test_normalize_transcript_repairs_domain_mishearings(self):
+        self.assertEqual(
+            normalize_transcript("hello ultra can you recognize my scream"),
+            "hello Ultron can you recognize my screen",
+        )
+        self.assertEqual(
+            normalize_transcript("Kannst du meinen Bildschirm erkennen?"),
+            "Kannst du meinen Bildschirm erkennen?",
+        )
+        # Ordinary uses of "scream" without a vision verb stay untouched.
+        self.assertEqual(normalize_transcript("why did you scream"), "why did you scream")
 
     def test_ollama_keep_alive_is_bounded_and_configurable(self):
         with mock.patch.object(llm_client, "_load_config", return_value={}), \

@@ -24,7 +24,7 @@ from core.agent_memory import (  # noqa: E402
     redact_secrets,
 )
 from core.action_loader import discover_actions  # noqa: E402
-from core.tool_policy import CONFIRM, evaluate_policy  # noqa: E402
+from core.tool_policy import ALLOW, CONFIRM, evaluate_policy  # noqa: E402
 
 
 class AgentMemoryTests(unittest.TestCase):
@@ -197,6 +197,16 @@ class RepoBootstrapTests(unittest.TestCase):
         self.assertEqual(decision.action, CONFIRM)
         self.assertTrue(decision.title)
         self.assertTrue(decision.detail)
+        self.assertIn("https://github.com/a/b", decision.detail)
+        self.assertIn("Install dependencies: True", decision.detail)
+        self.assertIn("Run tests: True", decision.detail)
+        exact = evaluate_policy("repo_bootstrap", {
+            "url": "https://github.com/a/b", "install": False, "run_tests": False,
+        })
+        self.assertIn("Install dependencies: False", exact.detail)
+        self.assertIn("Run tests: False", exact.detail)
+        detect = evaluate_policy("repo_bootstrap", {"action": "detect", "path": "/tmp/repo"})
+        self.assertEqual(detect.action, ALLOW)
 
 
 class RepoRoutingTests(unittest.TestCase):

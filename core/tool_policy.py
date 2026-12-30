@@ -95,6 +95,7 @@ _READONLY_ACTIONS: dict[str, frozenset[str]] = {
     "iot_overlord": frozenset({"discover", "scan", "status"}),
     # search/list/locate are read-only; open only launches a cataloged http(s) URL natively.
     "project_library": frozenset({"search", "list", "locate", "open"}),
+    "repo_bootstrap": frozenset({"detect"}),
 }
 
 # Tools that always need a human confirmation regardless of parameters.
@@ -107,7 +108,7 @@ _CONFIRM_META: dict[str, tuple[str, str]] = {
     "system_command": ("Run shell command?", "Executes a command on this computer."),
     "self_evolution": ("Install generated code?", "Writes a new action/plugin and hot-loads it into Ultron."),
     "dev_agent": ("Build project and run commands?", "Writes files, installs dependencies and runs a project."),
-    "repo_bootstrap": ("Set up repository?", "Clones or opens a repo, installs dependencies, runs tests and may start the app."),
+    "repo_bootstrap": ("Set up repository?", "Clones or opens a repo and runs only the steps listed below."),
     "send_message": ("Send external message?", "Sends a message through the selected platform."),
     "game_updater": ("Update or install game?", "Downloads/installs game files and may run system changes."),
     "sommelier_swarm": ("Send command to Sommelier swarm?", "The Master Sommelier backend may execute a swarm/agent command."),
@@ -164,6 +165,21 @@ def evaluate_policy(name: str, parameters: Any = None) -> PolicyDecision:
         title, detail = _CONFIRM_META["system_command"]
         return PolicyDecision(CONFIRM, "shell command requires confirmation", title,
                               f"{detail}\n{_brief(params)}")
+
+    if tool == "repo_bootstrap":
+        action = _action_value(params) or "bootstrap"
+        title, detail = _CONFIRM_META["repo_bootstrap"]
+        target = str(params.get("url") or params.get("path") or "(missing)").strip()
+        if action == "detect":
+            return PolicyDecision(ALLOW, "read-only action 'detect'")
+        install = params.get("install", True)
+        run_tests = params.get("run_tests", True)
+        detail = (
+            f"Action: {action}\nTarget: {target}\n"
+            f"Install dependencies: {install} | Run tests: {run_tests}\n"
+            "Clones/opens the repository and changes files on disk."
+        )
+        return PolicyDecision(CONFIRM, "repository bootstrap requires confirmation", title, detail)
 
     if tool in _READONLY_ACTIONS:
         action = _action_value(params)

@@ -245,6 +245,40 @@ class UploadAndImageRoutingTests(unittest.TestCase):
         self.assertIn("file_processor", main._LOOP_FOLLOWUP_TOOLS)
         self.assertLessEqual(len(briefing.strip()), 1500)
 
+    def test_screen_question_routes_to_screen_process_without_file_processor(self):
+        for text in (
+            "Ultron kannst du den Bildschirm erkennen",
+            "Was siehst du auf dem Bildschirm?",
+            "Was ist auf dem Bildschirm zu sehen?",
+            "Schau mal auf den Monitor",
+            "Ultron can you recognize my screen?",
+        ):
+            selected = self._selected(text)
+            self.assertIn("screen_process", selected, text)
+            self.assertNotIn("file_processor", selected, text)
+
+    def test_external_url_routes_to_browser_and_web_not_project_kb(self):
+        url = "https://github.com/makecindy/cindy"
+        selected = self._selected(url)
+        self.assertIn("browser_control", selected)
+        self.assertIn("web_search", selected)
+        self.assertTrue(main._is_external_url_request(url))
+        self.assertFalse(main._is_project_question(url))
+        self.assertFalse(main._is_external_url_request(
+            "Prüfe https://github.com/John4-pixel2/master-sommelier-hybrid für unser Projekt"))
+
+    def test_prompt_and_briefing_wire_screen_process(self):
+        prompt = (OPERATOR_DIR / "core" / "prompt.txt").read_text(encoding="utf-8")
+        briefing = (OPERATOR_DIR / "core" / "project_briefing.md").read_text(encoding="utf-8")
+        self.assertIn("screen_process", prompt)
+        self.assertIn("kein Dateipfad", prompt)
+        self.assertIn("screen_process", briefing)
+        self.assertIn("kein Dateipfad", briefing)
+        self.assertIn("fremdes Repo", briefing)
+        self.assertIn("browser_control", briefing)
+        self.assertIn("fake progress filler", prompt)
+        self.assertIn("Garbled/mistranscribed input", prompt)
+
 
 class UnifiedHandlerVisionTests(unittest.TestCase):
     def setUp(self):
@@ -449,6 +483,104 @@ class UnifiedHandlerVisionTests(unittest.TestCase):
         self.assertIn("Erkannter Text (OCR): Hallo Welt", json.dumps(followup_msgs, ensure_ascii=False))
         logged = [c.args[0] for c in live.ui.write_log.call_args_list]
         self.assertIn("Ultron: Auf dem Screenshot steht Hallo Welt, Boss.", logged)
+
+    def test_screen_process_sync_captures_and_returns_local_vision_facts(self):
+        live = self._live()
+        facts = "Bild: capture.png\nErkannter Text (OCR): Master Sommelier Dashboard"
+        captured = {}
+
+        def _fake_analyze(path, *, action="describe", instruction=""):
+            captured["path"] = path
+            captured["exists_during"] = Path(path).exists()
+            captured["action"] = action
+            captured["instruction"] = instruction
+            return facts
+
+        with mock.patch.object(main, "_capture_screen", return_value=(b"pngbytes", "image/png")), \
+                mock.patch("core.vision.analyze_image", side_effect=_fake_analyze):
+            out = live._execute_tool_sync(
+                "screen_process",
+                {"angle": "screen", "text": "Was ist auf dem Bildschirm?"},
+            )
+        self.assertTrue(captured["exists_during"])
+        self.assertTrue(str(captured["path"]).endswith(".png"))
+        self.assertFalse(Path(captured["path"]).exists())
+        self.assertEqual(captured["action"], "describe")
+        self.assertEqual(captured["instruction"], "Was ist auf dem Bildschirm?")
+        self.assertIn("Bildschirmaufnahme analysiert", out)
+        self.assertIn("Master Sommelier Dashboard", out)
+        self.assertIn("nicht nach Dateipfad", out)
+
+    def test_file_processor_without_upload_guides_to_screen_process(self):
+        live = self._live(current_file=None)
+        responses = [
+            {"content": "", "tool_calls": [{
+                "function": {"name": "file_processor",
+                             "arguments": json.dumps({"action": "describe", "file_path": ""})},
+            }]},
+            {"content": "Ja, Boss — ich kann den Bildschirm erfassen und auslesen.",
+             "tool_calls": []},
+        ]
+        with mock.patch.object(main.JarvisLive, "_build_full_system_prompt",
+                               return_value=("SYSTEM PROMPT", [
+                                   {"name": "screen_process", "description": "x"},
+                                   {"name": "file_processor", "description": "x"},
+                               ])), \
+                mock.patch.object(main.JarvisLive, "_ensure_loop_tools",
+                                  side_effect=lambda decls: list(decls)), \
+                mock.patch.object(main.JarvisLive, "_get_pre_action_acknowledgment",
+                                  return_value="Einen Moment, Boss."), \
+                mock.patch.object(main.JarvisLive, "_execute_tool_sync",
+                                  side_effect=AssertionError("file_processor should not run without upload")) as exec_tool, \
+                mock.patch("core.llm_client.call_unified", side_effect=responses) as llm, \
+                mock.patch("memory.config_manager.get_ai_provider", return_value="openrouter"), \
+                mock.patch("memory.config_manager.get_ai_model", return_value="test-model"), \
+                mock.patch("memory.config_manager.get_user_name", return_value="Johannes"):
+            asyncio.run(live._handle_unified_text_command(
+                "Ultron kannst du den Bildschirm erkennen", source="hud"))
+        exec_tool.assert_not_called()
+        self.assertEqual(llm.call_count, 2)
+        followup_msgs = llm.call_args_list[1].kwargs["prompt_or_messages"]
+        followup_text = json.dumps(followup_msgs, ensure_ascii=False)
+        self.assertIn("screen_process", followup_text)
+        self.assertIn("Kein Bild und keine Datei hochgeladen", followup_text)
+        logged = [c.args[0] for c in live.ui.write_log.call_args_list]
+        self.assertIn("Ultron: Ja, Boss — ich kann den Bildschirm erfassen und auslesen.", logged)
+
+    def test_sommelier_ask_for_external_url_is_redirected_to_browser_web(self):
+        live = self._live(current_file=None)
+        url = "https://github.com/makecindy/cindy"
+        responses = [
+            {"content": "", "tool_calls": [{
+                "function": {"name": "sommelier_ask",
+                             "arguments": json.dumps({"question": url})},
+            }]},
+            {"content": "Ich prüfe das Repository zuerst im Browser, Boss.",
+             "tool_calls": []},
+        ]
+        with mock.patch.object(main.JarvisLive, "_build_full_system_prompt",
+                               return_value=("SYSTEM PROMPT", [
+                                   {"name": "browser_control", "description": "x"},
+                                   {"name": "web_search", "description": "x"},
+                               ])), \
+                mock.patch.object(main.JarvisLive, "_ensure_loop_tools",
+                                  side_effect=lambda decls: list(decls)), \
+                mock.patch.object(main.JarvisLive, "_get_pre_action_acknowledgment",
+                                  return_value="Einen Moment, Boss."), \
+                mock.patch.object(main.JarvisLive, "_execute_tool_sync",
+                                  side_effect=AssertionError("sommelier_ask must not run for external URL")) as exec_tool, \
+                mock.patch("core.llm_client.call_unified", side_effect=responses) as llm, \
+                mock.patch("memory.config_manager.get_ai_provider", return_value="openrouter"), \
+                mock.patch("memory.config_manager.get_ai_model", return_value="test-model"), \
+                mock.patch("memory.config_manager.get_user_name", return_value="Johannes"):
+            asyncio.run(live._handle_unified_text_command(url, source="hud"))
+        exec_tool.assert_not_called()
+        self.assertEqual(llm.call_count, 2)
+        followup = json.dumps(llm.call_args_list[1].kwargs["prompt_or_messages"], ensure_ascii=False)
+        self.assertIn("browser_control", followup)
+        self.assertIn("web_search", followup)
+        logged = [c.args[0] for c in live.ui.write_log.call_args_list]
+        self.assertIn("Ultron: Ich prüfe das Repository zuerst im Browser, Boss.", logged)
 
     def test_tts_timeout_does_not_block_command(self):
         live = self._live()

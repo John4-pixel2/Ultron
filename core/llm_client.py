@@ -665,14 +665,39 @@ _THINK_STRAY_RE = re.compile(
 )
 
 
+_FAKE_PROGRESS_LINE_RE = re.compile(
+    r"(?i)^\s*(?:please\s+wait\b.*(?:\.\.\.|…|\(simulat|processing)|"
+    r"(?:processing|loading|searching|thinking|calculating|simulating)[\s.…!]*)$"
+)
+_FAKE_SIMULATING_PAREN_RE = re.compile(r"(?i)\(\s*simulating[^)]*\)")
+
+
 def sanitize_llm_content(text: str | None) -> str:
-    """Remove internal reasoning blocks that reasoning models leak into content."""
+    """Remove leaked reasoning blocks and fabricated progress filler.
+
+    Models sometimes emit "Please wait... (simulating a long, complex
+    calculation) … Processing…" even though no work runs in the background.
+    Those lines are dropped so the user only sees the real answer.
+    """
     out = str(text or "")
     if not out:
         return ""
     out = _THINK_BLOCK_RE.sub("", out)
     out = _THINK_OPEN_RE.sub("", out)
     out = _THINK_STRAY_RE.sub("", out)
+    kept: list[str] = []
+    for line in out.splitlines():
+        stripped = line.strip()
+        if stripped and _FAKE_PROGRESS_LINE_RE.match(stripped):
+            continue
+        if stripped and _FAKE_SIMULATING_PAREN_RE.search(stripped):
+            stripped = _FAKE_SIMULATING_PAREN_RE.sub("", stripped).strip()
+            if not stripped or _FAKE_PROGRESS_LINE_RE.match(stripped):
+                continue
+            line = stripped
+        kept.append(line)
+    out = "\n".join(kept)
+    out = re.sub(r"\n{3,}", "\n\n", out)
     return out.strip()
 
 
@@ -903,7 +928,7 @@ def _call_unified_once(
                 }
             })
         return {
-            "content": (msg.get("content") or "").strip(),
+            "content": sanitize_llm_content(msg.get("content")),
             "tool_calls": tc_list,
         }
     except Exception as e:

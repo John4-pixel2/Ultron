@@ -5,7 +5,40 @@ Whisper  – offline transcription via faster-whisper (VAD-buffered)
 Vosk     – offline streaming transcription (lighter)
 """
 import json
+import re
 import numpy as np
+
+# Domain vocabulary used as Whisper's initial prompt. Greedy decoding at
+# beam_size=1 otherwise mishears product/domain words ("screen" -> "scream",
+# "Ultron" -> "ultra") often enough to break tool routing.
+STT_DOMAIN_PROMPT = (
+    "Ultron, Master Sommelier, Bildschirm, Screen, Repository, GitHub, "
+    "Projekt, Freigabe, Timer, Kamera, Screenshot."
+)
+
+_VISION_VERBS_RE = re.compile(
+    r"\b(recognize|recognise|see|view|read|check|look\s+at|show|describe)\b", re.I
+)
+_SCREAM_RE = re.compile(r"\b(scream|screams)\b", re.I)
+
+
+def normalize_transcript(text: str) -> str:
+    """Targeted post-correction for known domain mis-transcriptions.
+
+    Deliberately conservative: only rewrites words when the surrounding words
+    make the intended meaning unambiguous. Unknown garbled input is left alone
+    and handled by the clarification rule in the prompt.
+    """
+    out = " ".join(str(text or "").split())
+    if not out:
+        return ""
+    # "hello ultra can you ..." / "hey ultra ..." -> Ultron
+    out = re.sub(r"(?i)\b(hello|hey|hi|hallo)\s+ultra\b", r"\1 Ultron", out)
+    out = re.sub(r"(?i)^ultra\s+(?=(?:can|could|please|kannst)\b)", "Ultron ", out)
+    # "can you recognize my scream" -> screen (only with a vision verb).
+    if _VISION_VERBS_RE.search(out) and _SCREAM_RE.search(out):
+        out = _SCREAM_RE.sub("screen", out)
+    return out.strip()
 
 
 class WhisperSTT:
@@ -65,6 +98,7 @@ class WhisperSTT:
                 condition_on_previous_text=False,  # no hallucinations, faster
                 without_timestamps=True,
                 vad_filter=False,                  # caller already VAD-segments the audio
+                initial_prompt=STT_DOMAIN_PROMPT,
             )
             return " ".join(s.text for s in segments).strip()
         except Exception as e:

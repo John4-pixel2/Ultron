@@ -304,9 +304,11 @@ def _describe_limits(has_vision: bool, has_mic: bool) -> str:
     ]
     if has_vision:
         out.append(
-            "- Your sight is not continuous. You see nothing until you call a "
-            "vision tool, and then only that single frame at that moment — you "
-            "cannot watch, monitor or notice something changing on screen.")
+            "- You CAN see the screen and camera on demand via screen_process "
+            "(angle='screen' or 'camera'); never claim screen recognition is "
+            "impossible. Your sight is not continuous: you see nothing until you "
+            "call that tool, and then only that single frame — you cannot watch, "
+            "monitor or notice something changing on screen.")
     else:
         out.append("- You have no sight at all in this build.")
     if has_mic:
@@ -370,8 +372,8 @@ def _load_project_briefing(user_text: str | None = None) -> str:
 # difference between a 2k-token request (fits Groq's 8k TPM free tier several
 # times a minute) and a 6k-token one that trips 413/429 on the second sentence.
 _CORE_TOOL_NAMES = {
-    "sommelier_ask", "sommelier_swarm", "web_search", "quick_timer",
-    "save_memory", "recall_memory", "undo", "system_status",
+    "sommelier_ask", "sommelier_swarm", "decision_council", "web_search",
+    "quick_timer", "save_memory", "recall_memory", "undo", "system_status",
 }
 
 # Agent loop: max tool rounds per user request, and tools added to follow-up
@@ -380,7 +382,8 @@ _MAX_AGENT_TOOL_ROUNDS = 6
 _LOOP_FOLLOWUP_TOOLS = (
     "repo_bootstrap", "system_command", "code_helper", "file_controller",
     "git_sentinel", "open_app", "browser_control", "web_search",
-    "sommelier_ask", "project_library", "file_processor", "dev_agent",
+    "sommelier_ask", "decision_council", "agency_delegate", "project_library",
+    "file_processor", "dev_agent",
 )
 
 # German utterance stems → English words used in the tool descriptions.
@@ -398,6 +401,25 @@ _DE_EN_HINTS = {
     "überwache": "monitor", "monitor": "monitor", "git": "git", "code": "code",
     "frag": "ask sommelier", "frage": "ask sommelier", "master": "sommelier",
     "sommelier": "sommelier",
+    "entscheid": "decision council tradeoff recommendation",
+    "entscheidung": "decision council tradeoff recommendation",
+    "entscheiden": "decision council tradeoff recommendation",
+    "abwäg": "decision council tradeoff weight", "abwaeg": "decision council tradeoff weight",
+    "bewert": "decision council evaluate", "empfehl": "decision council recommend",
+    "option": "decision council option", "optionen": "decision council options",
+    "design": "decision council design ux", "architektur": "decision council architecture",
+    "experte": "decision council expert", "experten": "decision council experts",
+    "council": "decision council expert", "tradeoff": "decision council tradeoff",
+    "delegier": "agency delegate developer role",
+    "delegat": "agency delegate developer role",
+    "agentur": "agency delegate developer role",
+    "agency": "agency delegate developer role",
+    "entwickler": "agency delegate developer role",
+    "developer": "agency delegate developer role",
+    "implementier": "agency delegate execute repository",
+    "implement": "agency delegate execute repository",
+    "umsetz": "agency delegate execute repository",
+    "rolle": "agency delegate role",
     "prüf": "check verify test", "pruef": "check verify test",
     "überprüf": "check verify test", "ueberpruef": "check verify test",
     "test": "test run code", "fehler": "error debug fix",
@@ -461,7 +483,18 @@ _INTENT_TOOL_HINTS = (
         ("frag", "frage", "master", "sommelier", "projekt", "project", "qna",
          "wissen", "doku", "mentor", "portal", "login", "passwort", "password",
          "architektur", "entscheidung", "decision"),
-        ("sommelier_ask", "sommelier_swarm", "sommelier_backend_status"),
+        ("sommelier_ask", "sommelier_swarm", "decision_council", "sommelier_backend_status"),
+    ),
+    (
+        ("entscheid", "decide", "decision", "design", "option", "optionen", "options",
+         "tradeoff", "trade-off", "empfehl", "recommend", "council", "experte",
+         "expert", "bewert", "evaluate", "abwäg", "abwaeg", "architektur", "architecture"),
+        ("decision_council", "sommelier_ask"),
+    ),
+    (
+        ("delegier", "delegat", "agentur", "agency", "entwickler", "developer",
+         "implementier", "implement", "umsetz", "rolle", "role"),
+        ("agency_delegate", "sommelier_ask"),
     ),
     (
         ("prüf", "pruef", "check", "test", "tests", "pytest", "unittest",
@@ -474,7 +507,7 @@ _INTENT_TOOL_HINTS = (
     ),
     (
         ("bild", "bilder", "foto", "fotos", "image", "images", "screenshot", "ocr",
-         "siehst", "sieht", "sehen", "erkenn", "beschreib", "abbildung",
+         "siehst", "sieht", "sehen", "beschreib", "abbildung",
          "farbe", "farben", "color", "colors", "design", "stil", "style", "layout",
          "upload", "hochgeladen", "datei", "dateien", "file", "files"),
         ("file_processor",),
@@ -507,10 +540,30 @@ _PROJECT_QUESTION_HINTS = (
     "architecture", "docs", "doku", "modul", "module",
 )
 
+_EXTERNAL_URL_RE = re.compile(
+    r"https?://\S+|www\.\S+|\b(?:github|gitlab)\.com/\S+", re.IGNORECASE
+)
+_PROJECT_MARKERS = (
+    "master sommelier", "master-sommelier", "operator_ultron", "john4-pixel2",
+    "project10", "unser projekt", "unserem projekt", "unseren projekt",
+    "our project", "dieses projekt", "this project", "sommelier", "swarm",
+    "mentor portal", "mentor-portal", "gateway", "dashboard",
+)
+
+
+def _is_external_url_request(text: str) -> bool:
+    """URL/repo request that is not about this project's own repos."""
+    low = (text or "").lower()
+    if not _EXTERNAL_URL_RE.search(low):
+        return False
+    return not any(marker in low for marker in _PROJECT_MARKERS)
+
 
 def _is_project_question(text: str) -> bool:
     """True when the utterance is about the project and needs Master Sommelier."""
     low = (text or "").lower()
+    if _is_external_url_request(low):
+        return False
     return any(hint in low for hint in _PROJECT_QUESTION_HINTS)
 
 
@@ -612,9 +665,12 @@ def _format_vision_failure_reply(vision_result: str, image_path: str | None) -> 
 _SELF_CAPABILITY_HINTS = (
     "self-heal", "self heal", "selfheal", "selbstheil", "selbst heil",
     "can you do", "are you able", "can you heal", "do you have",
+    "can you see", "can you recognize", "can you recognise", "can you know",
+    "can you read the screen", "see my screen", "recognize my screen",
     "fähigkeit", "faehigkeit", "capabilities", "capability",
     "kannst du", "bist du in der lage", "was kannst du", "what can you do",
-    "kann ultra", "has ultron", "ultron have", "your abilities",
+    "kannst du sehen", "kannst du erkennen", "siehst du", "kann ultra",
+    "has ultron", "ultron have", "your abilities",
 )
 
 
@@ -632,15 +688,42 @@ def _self_capability_context(text: str | None, all_names: set[str]) -> str:
         "Questions about your own abilities are answered ONLY from the tool/action "
         "names actually available to you right now and the project briefing. Never "
         "use film, comic, 'what if' or other fictional Ultron lore (no 'Echo System', "
-        "no invented regeneration/network powers). If no available tool implements a "
-        "capability, say clearly that it is currently NOT built in. Keep the answer "
-        "concise (max ~120 words) in the Boss's language.\n"
+        "no invented regeneration/network powers). Never claim a capability is "
+        "impossible without checking the available tools/capabilities list; if no "
+        "available tool implements it, say clearly that it is currently NOT built in. "
+        "Sight/screen questions: screen_process can capture and analyze the screen or "
+        "camera when it is in the available tool list. Keep the answer concise "
+        "(max ~120 words) in the Boss's language.\n"
     )
     names = sorted(n for n in all_names if n)
     if text and _is_self_capability_question(text) and names:
         rule += "Available tools right now: " + ", ".join(names) + "\n"
     rule += "\n"
     return rule
+
+
+def _hindi_speech_context(user_text: str | None) -> str:
+    """Hindi persona block only for actual Hindi/Hinglish input.
+
+    Injected unconditionally it made the model answer German turns with stray
+    Devanagari phrases; conditional injection keeps normal turns clean.
+    """
+    if not user_text:
+        return ""
+    try:
+        from core.tts import is_hindi_content
+        if not is_hindi_content(user_text):
+            return ""
+    except Exception:
+        return ""
+    return (
+        "[HINDI & BILINGUAL SPEECH PROTOCOL]\n"
+        "When the Boss communicates in Hindi or Hinglish:\n"
+        "- Speak in fluent, natural conversational Hindi with the deep, commanding gravitas of Ultron (James Spader MCU persona).\n"
+        "- Address the user strictly as 'बॉस' (Boss).\n"
+        "- Keep technical terms (जैसे 'सिस्टम', 'इंटरनेट', 'स्क्रीन', 'फाइल', 'कमांड', 'प्रोटोकॉल', 'डाउनलोड', 'ब्राउज़र', 'ड्रोन', 'नेटवर्क') natural rather than awkward archaic translations.\n"
+        "- Deliver articulate, powerful sentences with authentic Indian cinematic cadence.\n\n"
+    )
 
 
 def _select_tool_declarations(user_text: str, declarations: list) -> list:
@@ -674,6 +757,25 @@ def _select_tool_declarations(user_text: str, declarations: list) -> list:
         if any(stem in low for stem in stems)
         for tool in tools
     }
+    # Screen/monitor questions use the live screen capture, not an uploaded file.
+    # "screenshot" as a word is a file term, so match screen words on boundaries.
+    screen_intent = bool(re.search(
+        r"\b(bildschirm|bildschirme|screen|monitor|display|desktop|leinwand)\b", low
+    ))
+    upload_intent = bool(re.search(
+        r"\b(datei|dateien|file|files|upload|hochgeladen|anhang|attachment|bild|bilder|foto|fotos|image|images|screenshot)\b",
+        low,
+    ))
+    screen_only = screen_intent and not upload_intent
+    if screen_intent:
+        priority_tools.add("screen_process")
+    if screen_only:
+        priority_tools.discard("file_processor")
+    # External URL / GitHub repo: inspect read-only in the browser or web search
+    # first; the project KB does not know foreign repositories.
+    if _EXTERNAL_URL_RE.search(low):
+        priority_tools.add("browser_control")
+        priority_tools.add("web_search")
 
     def name_of(d):
         return str((d.get("name") if isinstance(d, dict) else getattr(d, "name", "")) or "")
@@ -685,6 +787,8 @@ def _select_tool_declarations(user_text: str, declarations: list) -> list:
     for d in declarations:
         n = name_of(d)
         if not n or n in _CORE_TOOL_NAMES:
+            continue
+        if screen_only and n == "file_processor":
             continue
         hay = (n.replace("_", " ") + " " + desc_of(d)).lower()
         score = sum(1 for w in words if w in hay)
@@ -789,11 +893,11 @@ TOOL_DECLARATIONS = [
     {
         "name": "screen_process",
         "description": (
-            "Captures the screen or webcam image and lets you analyze it. "
-            "MUST be called when user asks what is on screen, what you see, "
-            "look at camera, analyze my screen, etc. "
+            "Captures the screen or webcam image and analyzes it locally (OCR, labels, colors, layout). "
+            "MUST be called when user asks what is on screen, can you see the screen, "
+            "look at camera, analyze my screen, etc. No file upload or file path needed. "
             "You have NO visual ability without this tool. "
-            "After the image is captured it is sent directly to you — describe what you see and answer the user's question. "
+            "After capture, the local analysis facts are returned — describe what you see from them and answer the user's question. "
             "When using camera: the live view stays open until user says close it or calls close_camera."
         ),
         "parameters": {
@@ -1247,21 +1351,15 @@ class JarvisLive:
             ),
         })
 
-        hindi_speech_ctx = (
-            "[HINDI & BILINGUAL SPEECH PROTOCOL]\n"
-            "When the Boss communicates in Hindi or Hinglish:\n"
-            "- Speak in fluent, natural conversational Hindi with the deep, commanding gravitas of Ultron (James Spader MCU persona).\n"
-            "- Address the user strictly as 'बॉस' (Boss).\n"
-            "- Keep technical terms (जैसे 'सिस्टम', 'इंटरनेट', 'स्क्रीन', 'फाइल', 'कमांड', 'प्रोटोकॉल', 'डाउनलोड', 'ब्राउज़र', 'ड्रोन', 'नेटवर्क') natural rather than awkward archaic translations.\n"
-            "- Deliver articulate, powerful sentences with authentic Indian cinematic cadence.\n\n"
-        )
+        hindi_speech_ctx = _hindi_speech_context(user_text)
 
         parts = [
             time_ctx,
             identity_ctx,
-            hindi_speech_ctx,
             _self_capability_context(user_text, _names),
         ]
+        if hindi_speech_ctx:
+            parts.append(hindi_speech_ctx)
         briefing = _load_project_briefing(user_text)
         if briefing:
             parts.append(briefing + "\n\n")
@@ -1554,115 +1652,91 @@ class JarvisLive:
             )
 
     def _get_pre_action_acknowledgment(self, user_text: str, fn_name: str, fn_args: dict) -> str:
-        """
-        Generates an immediate, natural human verbal acknowledgment before executing work.
-        E.g. If Boss asks for water or market data, say 'Sure Abuzar, wait a minute...' first,
-        just like a human would say before walking to the fridge.
-        """
+        """One short spoken acknowledgment before a tool runs, in the Boss's language."""
         import random
         from memory.config_manager import get_user_name
-        from core.tts import is_hindi_content
+        from core.tts import is_german_content, is_hindi_content
 
-        raw_name = (get_user_name() or "Abuzar").strip()
-        name = raw_name if raw_name else "Boss"
+        raw_name = (get_user_name() or "").strip()
+        name = raw_name or "Boss"
         is_hindi = is_hindi_content(user_text)
+        is_german = (not is_hindi) and is_german_content(user_text)
+
+        def _pick(hi: list[str], de: list[str], en: list[str]) -> str:
+            pool = hi if is_hindi else de if is_german else en
+            return random.choice(pool)
 
         t_lower = (user_text or "").lower()
         fn = (fn_name or "").lower()
 
-        # Stock market / financial queries
         if any(w in t_lower for w in ("stock", "market", "nifty", "sensex", "share", "crypto", "bitcoin", "bazaar", "bazar", "trade")):
-            if is_hindi:
-                return random.choice([
-                    f"Theek hai {name}, ek second ruko, market ka data nikal raha hoon.",
-                    f"Haan {name}, ruko zara, aaj ka stock market check kar raha hoon.",
-                    f"Bilkul {name}, ek minute ruko, bazaar ki taaza updates la raha hoon.",
-                ])
-            else:
-                return random.choice([
-                    f"Sure {name}, wait a minute, pulling up today's market telemetry now.",
-                    f"On it {name}, give me a moment, checking the latest stock market feeds.",
-                    f"Right away {name}, hold on a second, gathering market data for you.",
-                ])
+            return _pick(
+                [f"Theek hai {name}, ek second ruko, market ka data nikal raha hoon.",
+                 f"Haan {name}, ruko zara, aaj ka stock market check kar raha hoon."],
+                [f"Einen Moment {name}, ich hol die Marktdaten.",
+                 f"Bin dran {name}, ich prüfe die aktuellen Kurse."],
+                [f"Sure {name}, wait a minute, pulling up today's market telemetry now.",
+                 f"On it {name}, checking the latest market feeds."],
+            )
 
-        # Flight / Travel queries
         if "flight" in fn or any(w in t_lower for w in ("flight", "ticket", "book", "delhi", "mumbai", "travel", "plane")):
-            if is_hindi:
-                return random.choice([
-                    f"Theek hai {name}, ek second ruko, flights check kar raha hoon.",
-                    f"Haan {name}, ruko zara, Delhi se Mumbai aur baaki routes ke rates nikal raha hoon.",
-                ])
-            else:
-                return random.choice([
-                    f"Sure {name}, hold on a moment, checking flight options for you.",
-                    f"On it {name}, wait a minute, pulling up available flights and fares.",
-                ])
+            return _pick(
+                [f"Theek hai {name}, ek second ruko, flights check kar raha hoon.",
+                 f"Haan {name}, ruko zara, flight options nikal raha hoon."],
+                [f"Einen Moment {name}, ich prüfe die Flugoptionen.",
+                 f"Bin dran {name}, ich hole die verfügbaren Flüge."],
+                [f"Sure {name}, hold on a moment, checking flight options for you.",
+                 f"On it {name}, pulling up available flights and fares."],
+            )
 
-        # Weather / Forecast queries
-        if "weather" in fn or any(w in t_lower for w in ("weather", "mausam", "barish", "rain", "temperature", "temp")):
-            if is_hindi:
-                return random.choice([
-                    f"Ek second {name}, mausam ka haal dekh raha hoon.",
-                    f"Theek hai {name}, ruko zara, live weather update nikal raha hoon.",
-                ])
-            else:
-                return random.choice([
-                    f"One moment {name}, checking current weather conditions.",
-                    f"Sure {name}, hold on a second, pulling up the forecast for you.",
-                ])
+        if "weather" in fn or any(w in t_lower for w in ("weather", "mausam", "barish", "rain", "temperature", "temp", "wetter")):
+            return _pick(
+                [f"Ek second {name}, mausam ka haal dekh raha hoon.",
+                 f"Theek hai {name}, ruko zara, live weather update nikal raha hoon."],
+                [f"Einen Moment {name}, ich schaue nach dem Wetter.",
+                 f"Bin dran {name}, ich hole die aktuelle Vorhersage."],
+                [f"One moment {name}, checking current weather conditions.",
+                 f"Sure {name}, pulling up the forecast for you."],
+            )
 
-        # Media / YouTube / Music
         if any(k in fn for k in ("youtube", "media", "video")) or any(w in t_lower for w in ("play", "song", "music", "gana", "video", "lofi", "lo-fi")):
-            if is_hindi:
-                return random.choice([
-                    f"Haan {name}, abhi chala raha hoon, ek second ruko.",
-                    f"Theek hai {name}, play kar raha hoon, ruko zara.",
-                ])
-            else:
-                return random.choice([
-                    f"Sure {name}, queueing that up for you right now.",
-                    f"On it {name}, wait a minute, loading the tracks.",
-                ])
+            return _pick(
+                [f"Haan {name}, abhi chala raha hoon, ek second ruko.",
+                 f"Theek hai {name}, play kar raha hoon, ruko zara."],
+                [f"Einen Moment {name}, ich starte die Wiedergabe.",
+                 f"Bin dran {name}, ich lade das gerade."],
+                [f"Sure {name}, queueing that up right now.",
+                 f"On it {name}, loading the tracks."],
+            )
 
-        # Workspace Matrix
         if "workspace" in fn or any(w in t_lower for w in ("coding", "gaming", "chill", "audit", "padhai", "study")):
-            if is_hindi:
-                return random.choice([
-                    f"Theek hai {name}, workspace matrix tayyar kar raha hoon, ek second ruko.",
-                    f"Haan {name}, saare protocols configure kar raha hoon, ruko zara.",
-                ])
-            else:
-                return random.choice([
-                    f"On it {name}, initializing your workspace environment now.",
-                    f"Sure {name}, orchestrating all protocols for you, give me a moment.",
-                ])
+            return _pick(
+                [f"Theek hai {name}, workspace matrix tayyar kar raha hoon, ek second ruko.",
+                 f"Haan {name}, saare protocols configure kar raha hoon, ruko zara."],
+                [f"Einen Moment {name}, ich richte den Workspace ein.",
+                 f"Bin dran {name}, ich setze die Protokolle."],
+                [f"On it {name}, initializing your workspace environment now.",
+                 f"Sure {name}, orchestrating all protocols, give me a moment."],
+            )
 
-        # Web search / research / generic web information
         if "search" in fn or "autopilot" in fn or "browser" in fn:
-            if is_hindi:
-                return random.choice([
-                    f"Theek hai {name}, ek second ruko, pata kar raha hoon.",
-                    f"Haan {name}, ruko zara, jaankari nikal raha hoon.",
-                ])
-            else:
-                return random.choice([
-                    f"Sure {name}, wait a minute, checking that for you.",
-                    f"On it {name}, hold on a second, gathering information now.",
-                ])
+            return _pick(
+                [f"Theek hai {name}, ek second ruko, pata kar raha hoon.",
+                 f"Haan {name}, ruko zara, jaankari nikal raha hoon."],
+                [f"Einen Moment {name}, ich prüfe das.",
+                 f"Bin dran {name}, ich hole die Informationen."],
+                [f"Sure {name}, checking that for you.",
+                 f"On it {name}, gathering the information now."],
+            )
 
-        # General task fallback
-        if is_hindi:
-            return random.choice([
-                f"Theek hai {name}, ek second ruko, abhi karta hoon.",
-                f"Haan {name}, ruko zara, command execute kar raha hoon.",
-                f"Bilkul {name}, ek minute dijiye, kaam shuru kar diya hai.",
-            ])
-        else:
-            return random.choice([
-                f"Sure {name}, wait a minute, on it right now.",
-                f"On it {name}, give me a second, working on that for you.",
-                f"Right away {name}, hold on a moment.",
-            ])
+        return _pick(
+            [f"Theek hai {name}, ek second ruko, abhi karta hoon.",
+             f"Haan {name}, ruko zara, command execute kar raha hoon."],
+            [f"Einen Moment {name}, ich kümmere mich darum.",
+             f"Bin dran {name}, ich führe das aus."],
+            [f"Sure {name}, on it right now.",
+             f"On it {name}, working on that now."],
+        )
 
     def _dialogue_messages(self, final_user_content: str) -> list[dict]:
         msgs = list(getattr(self, "_dialogue_history", []))[-12:]
@@ -1992,7 +2066,23 @@ class JarvisLive:
                                     pass
                             print(f"[Ultron] Executing tool: '{fn_name}' with args: {fn_args}")
                             self.ui.set_active_task(fn_name, details=str(fn_args))
-                            if vision_context and (
+                            if fn_name == "sommelier_ask" and _is_external_url_request(text):
+                                tool_res = (
+                                    "Diese URL/Repo ist extern; die Projekt-Wissensbasis kennt sie nicht. "
+                                    "Nutze browser_control (go_to/get_text) oder web_search für eine "
+                                    "read-only Prüfung und berichte nur echte Befunde. Erst nach "
+                                    "Bestätigung repo_bootstrap zum Klonen nutzen."
+                                )
+                                print("[Ultron] Blocked sommelier_ask for external URL; guiding to browser/web.")
+                            elif (fn_name == "file_processor" and not current_file
+                                    and not str(fn_args.get("file_path") or "").strip()):
+                                tool_res = (
+                                    "Kein Bild und keine Datei hochgeladen — es gibt keinen "
+                                    "Dateipfad zu erfragen. Für Bildschirm-/Kamera-Fragen "
+                                    "screen_process mit angle='screen' oder 'camera' aufrufen."
+                                )
+                                print("[Ultron] Blocked file_processor without upload; guiding to screen_process.")
+                            elif vision_context and (
                                 fn_name == "screen_process"
                                 or (fn_name == "file_processor"
                                     and _file_processor_reuses_vision(fn_args, current_file))
@@ -2339,6 +2429,9 @@ class JarvisLive:
                                 return ""
 
                         text = await asyncio.to_thread(_transcribe, pcm_payload)
+                        if text:
+                            from core.stt import normalize_transcript
+                            text = normalize_transcript(text)
                         if text and _model is not None and _is_whisper_hallucination(text):
                             print(f"[Ultron STT] Ignored Whisper silence hallucination: '{text}'")
                             text = ""
@@ -2540,6 +2633,10 @@ class JarvisLive:
             "voice_warp": "voice_matrix",
             "vocal_warp": "voice_matrix",
             "spader": "voice_matrix",
+            "agency_delegate": "agency_delegate",
+            "agency": "agency_delegate",
+            "delegate": "agency_delegate",
+            "delegation": "agency_delegate",
         }
         target_name = alias_map.get(clean_name, clean_name)
         if not (hasattr(self, "_action_registry") and self._action_registry.has(target_name)):
@@ -2598,16 +2695,41 @@ class JarvisLive:
             return "Live camera stream closed."
 
         if target_name == "screen_process":
-            angle = args.get("angle", "screen").lower()
+            angle = str(args.get("angle", "screen") or "screen").lower()
+            question = str(args.get("text") or "").strip()
+            tmp_dir = None
             try:
+                import shutil as _shutil
+                import tempfile as _tempfile
+                from core import vision as _vision
+
                 if angle == "camera":
-                    img_b, _ = _capture_camera()
+                    img_b, mime_t = _capture_camera()
                     self.ui.start_camera_stream()
+                    suffix = ".jpg"
                 else:
-                    img_b, _ = _capture_screen()
-                return f"Captured {angle} image ({len(img_b):,} bytes)."
+                    img_b, mime_t = _capture_screen()
+                    suffix = ".png" if "png" in str(mime_t).lower() else ".jpg"
+                tmp_dir = _tempfile.mkdtemp(prefix="ultron_screen_")
+                shot_path = Path(tmp_dir) / f"capture{suffix}"
+                shot_path.write_bytes(img_b)
+                facts = _vision.analyze_image(
+                    shot_path, action="describe", instruction=question
+                )
+                label = "Kamera" if angle == "camera" else "Bildschirm"
+                return (
+                    f"[{label}aufnahme analysiert — lokale Vision-Fakten]\n{facts}\n"
+                    "Antworte nur aus diesen Fakten; frage nicht nach Dateipfad oder Upload."
+                )
             except Exception as e:
-                return f"Vision capture error: {e}"
+                return f"Vision capture/analysis error: {e}"
+            finally:
+                if tmp_dir:
+                    try:
+                        import shutil as _shutil
+                        _shutil.rmtree(tmp_dir, ignore_errors=True)
+                    except Exception:
+                        pass
 
         if hasattr(self, "_action_registry") and self._action_registry.has(target_name):
             if target_name == "file_processor":
