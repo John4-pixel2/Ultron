@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -13,6 +14,14 @@ CONFIG_FILE = CONFIG_DIR / "api_keys.json"
 
 def ensure_config_dir() -> None:
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _secure_config_file() -> None:
+    """Restrict api_keys.json to its owner (0600)."""
+    try:
+        os.chmod(CONFIG_FILE, 0o600)
+    except Exception:
+        pass
 
 def config_exists() -> bool:
     return CONFIG_FILE.exists()
@@ -33,6 +42,7 @@ def save_api_keys(gemini_api_key: str) -> None:
         json.dumps(data, indent=2),
         encoding="utf-8"
     )
+    _secure_config_file()
 
 def load_api_keys() -> dict:
     if not CONFIG_FILE.exists():
@@ -128,6 +138,7 @@ def save_ai_provider(provider: str, model: str, api_key: str = "", base_url: str
             data["llm_url"] = base_url.strip()
             data["llm_model"] = model.strip()
     CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _secure_config_file()
 
 def is_configured() -> bool:
     cfg = load_api_keys()
@@ -164,6 +175,7 @@ def save_assistant_config(assistant_name: str, user_name: str) -> None:
     data["assistant_name"] = assistant_name.strip() or "Ultron"
     data["user_name"] = user_name.strip()
     CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _secure_config_file()
 
 
 def get_telegram_config() -> dict:
@@ -190,6 +202,7 @@ def save_telegram_config(token: str, chat_id: str = "", enabled: bool = True) ->
         data["telegram_chat_id"] = str(chat_id).strip()
     data["telegram_enabled"] = bool(enabled)
     CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _secure_config_file()
 
 
 # ── Assistant voice & speech options ─────────────────────────────────────────
@@ -303,6 +316,7 @@ def save_voice(voice_name: str) -> None:
         v = _LEGACY_VOICES[v.lower()]
     data["voice_name"] = v if v in AVAILABLE_VOICES else DEFAULT_VOICE
     CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _secure_config_file()
 
 
 def get_edge_voice(voice_name: str | None = None) -> str:
@@ -385,6 +399,7 @@ def save_wake_word_enabled(enabled: bool) -> None:
             data = {}
     data["wake_word_enabled"] = bool(enabled)
     CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _secure_config_file()
 
 
 def get_push_to_talk_enabled() -> bool:
@@ -482,6 +497,7 @@ def save_turn_tuning(values: dict) -> None:
     cur.update(values or {})
     data["turn_tuning"] = cur
     CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _secure_config_file()
 
 
 def get_proactive_audio_enabled() -> bool:
@@ -529,6 +545,7 @@ def _save_flag(key: str, value) -> None:
             data = {}
     data[key] = bool(value) if isinstance(value, bool) else value
     CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _secure_config_file()
 
 
 def get_brief_enabled() -> bool:
@@ -545,6 +562,7 @@ def save_brief_enabled(enabled: bool) -> None:
             data = {}
     data["morning_brief_enabled"] = enabled
     CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _secure_config_file()
 
 
 # ── Audio devices ────────────────────────────────────────────────────────────
@@ -569,6 +587,7 @@ def _patch_config(**fields) -> None:
             data = {}
     data.update(fields)
     CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _secure_config_file()
 
 
 def get_input_device() -> str:
@@ -632,6 +651,7 @@ def save_plugin_config(namespace: str, values: dict) -> None:
     pc[namespace] = cur
     data["plugin_config"] = pc
     CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _secure_config_file()
 
 
 def save_plugin_enabled(plugin_name: str, enabled: bool) -> None:
@@ -648,3 +668,4 @@ def save_plugin_enabled(plugin_name: str, enabled: bool) -> None:
     plugins_cfg[plugin_name] = enabled
     data["plugins_enabled"] = plugins_cfg
     CONFIG_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    _secure_config_file()

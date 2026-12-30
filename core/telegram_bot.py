@@ -132,7 +132,10 @@ class TelegramBot:
         self._running = True
         self._thread = threading.Thread(target=self._poll_loop, daemon=True, name="UltronTelegramBot")
         self._thread.start()
-        print(f"[Telegram] Bot daemon started (Auth Chat ID: {self.chat_id or 'Waiting for auto-pair'})")
+        print(
+            "[Telegram] Bot daemon started (Auth Chat ID: "
+            f"{self.chat_id or 'NOT CONFIGURED — pairing disabled'})"
+        )
         return True
 
     def stop(self):
@@ -234,17 +237,13 @@ class TelegramBot:
             return
 
         # ── Pairing / Authentication Gate ────────────────────────────────────
+        # No auto-pairing: the allowed chat ID must be configured beforehand
+        # (HUD settings / config). Unknown senders are ignored silently.
         if not self.chat_id:
-            # First interaction auto-pairs with Boss
-            self.chat_id = sender_id
-            save_telegram_config(self.token, self.chat_id, enabled=True)
-            welcome_msg = (
-                f"🤖 *ULTRON AI — TELEMETRIC LINK ESTABLISHED*\n"
-                f"Handshake authenticated with *{user_name}* (Chat ID: `{sender_id}`).\n"
-                f"Workstation is now cryptographically bound to this phone link, Boss.\n\n"
-                f"Type /help to inspect remote command protocols."
+            print(
+                "[Telegram] Ignored message: no allowed chat_id configured "
+                "(pairing disabled)."
             )
-            self.send_message(welcome_msg, target_chat_id=sender_id)
             return
 
         # Reject any other chat IDs

@@ -2826,14 +2826,14 @@ class TelegramOverlay(_HudOverlay):
         lay.addWidget(self._token_in)
 
         # Chat ID input
-        lbl_cid = QLabel("ALLOWED CHAT ID (Leave blank to auto-pair on first message):")
+        lbl_cid = QLabel("ALLOWED CHAT ID (Required — no auto-pairing):")
         lbl_cid.setFont(QFont("Courier New", 7, QFont.Weight.Bold))
         lbl_cid.setStyleSheet(f"color: {C.TEXT_DIM};")
         lay.addWidget(lbl_cid)
 
         self._cid_in = QLineEdit()
         self._cid_in.setText(cfg.get("chat_id", ""))
-        self._cid_in.setPlaceholderText("Optional: e.g. 987654321")
+        self._cid_in.setPlaceholderText("Required: e.g. 987654321")
         self._cid_in.setStyleSheet(f"""
             QLineEdit {{
                 background: {C.PANEL}; color: {C.TEXT};

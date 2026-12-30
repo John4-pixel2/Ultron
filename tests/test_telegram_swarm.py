@@ -77,6 +77,29 @@ class TelegramSwarmCommandTests(unittest.TestCase):
             bot._handle_message({"chat": {"id": 42, "first_name": "Boss"}, "text": "/swarm"})
         self.assertEqual(sent, ["SWARM-OK"])
 
+    def test_unconfigured_chat_id_does_not_auto_pair_or_execute(self):
+        bot = TelegramBot(token="test-token", chat_id="")
+        sent, executed, saved = [], [], []
+        bot.send_message = lambda text, target_chat_id=None: sent.append(text) or True
+        bot.executor = lambda text: executed.append(text) or "ok"
+        with mock.patch.object(telegram_bot, "save_telegram_config",
+                               side_effect=lambda *a, **k: saved.append(a)):
+            bot._handle_message(
+                {"chat": {"id": 666, "first_name": "Intruder"}, "text": "/status"}
+            )
+        self.assertEqual(bot.chat_id, "")
+        self.assertEqual(sent, [])
+        self.assertEqual(executed, [])
+        self.assertEqual(saved, [])
+
+    def test_unknown_chat_id_is_denied(self):
+        bot, sent = self._bot()
+        executed = []
+        bot.executor = lambda text: executed.append(text) or "ok"
+        bot._handle_message({"chat": {"id": 99, "first_name": "X"}, "text": "/status"})
+        self.assertTrue(sent and "ACCESS DENIED" in sent[0])
+        self.assertEqual(executed, [])
+
     def test_help_lists_swarm_command(self):
         bot, sent = self._bot()
         bot._handle_message({"chat": {"id": 42, "first_name": "Boss"}, "text": "/help"})
