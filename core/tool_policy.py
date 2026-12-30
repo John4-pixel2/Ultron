@@ -66,6 +66,7 @@ _SAFE_TOOLS = frozenset({
     "gesture_control", "ghost_pilot", "media_controller", "network_auditor",
     "network_scanner", "open_app", "optical_hud", "quick_timer", "reminder",
     "screen_mind_read", "sommelier_ask", "sommelier_backend_status",
+    "decision_council",
     "video_player", "voice_matrix", "war_room", "weather_report",
     "web_autopilot", "web_search", "workspace_matrix", "workspace_recall",
     "youtube_video",
@@ -109,6 +110,7 @@ _CONFIRM_META: dict[str, tuple[str, str]] = {
     "self_evolution": ("Install generated code?", "Writes a new action/plugin and hot-loads it into Ultron."),
     "dev_agent": ("Build project and run commands?", "Writes files, installs dependencies and runs a project."),
     "repo_bootstrap": ("Set up repository?", "Clones or opens a repo and runs only the steps listed below."),
+    "agency_delegate": ("Run delegated developer task?", "An agency worker may write files and run verification commands inside the target repository."),
     "send_message": ("Send external message?", "Sends a message through the selected platform."),
     "game_updater": ("Update or install game?", "Downloads/installs game files and may run system changes."),
     "sommelier_swarm": ("Send command to Sommelier swarm?", "The Master Sommelier backend may execute a swarm/agent command."),
@@ -156,6 +158,23 @@ def evaluate_policy(name: str, parameters: Any = None) -> PolicyDecision:
         return PolicyDecision(ALLOW, "self-gated by action via core.confirm")
     if tool in _SAFE_TOOLS:
         return PolicyDecision(ALLOW, "trusted low-risk/read-only tool")
+
+    if tool == "agency_delegate":
+        mode = str(params.get("mode") or params.get("action") or "analyze").strip().lower()
+        if mode in ("analyze", "plan", "review", "inspect", "list", "roles"):
+            return PolicyDecision(ALLOW, f"read-only agency_delegate mode '{mode}'")
+        title, detail = _CONFIRM_META["agency_delegate"]
+        repo = str(params.get("repo_path") or params.get("path") or "(missing)").strip()[:180]
+        task = str(params.get("task") or params.get("description") or "").strip()[:200]
+        verify = str(
+            params.get("verify_command") or params.get("test_command") or "(none)"
+        ).strip()[:200]
+        return PolicyDecision(
+            CONFIRM,
+            f"agency_delegate mode '{mode or 'execute'}' requires confirmation",
+            title,
+            f"{detail}\nRepo: {repo}\nTask: {task}\nVerify: {verify}",
+        )
 
     if tool == "system_command":
         command = str(params.get("command") or "")
